@@ -4,7 +4,7 @@ import './style.css';
 import './games.css';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Bot, FileText, Gamepad2, Home, Image, Library, LogOut, Menu, ShieldCheck, TimerReset, UserRound, X } from 'lucide-react';
+import { Bot, FileText, Gamepad2, Home, Image, Library, LogOut, Menu, QrCode, ShieldCheck, TimerReset, UserRound, X } from 'lucide-react';
 import { App, call, go, useRoute, type Status, type User } from './api';
 import { Avatar, Logo, Note, Ornament, Spin } from './ui';
 import { Landing, Login } from './pages/Landing';
@@ -12,11 +12,12 @@ import { Dashboard, LibraryPage } from './pages/Home';
 import { Editor, Studio } from './pages/Docs';
 import { Arena, GameEditor, SharedGame } from './pages/Games';
 import { Host, Join } from './pages/Live';
+import { QrPage } from './pages/Qr';
 import { Profile } from './pages/Profile';
 import { Chat, Photos } from './pages/Ai';
 
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin }))), Tools = lazy(() => import('./pages/Tools').then(m => ({ default: m.Tools })));
-const NAV = [['app', 'Басты бет', Home], ['studio', 'Құжат құрау', FileText], ['games', 'Ойындар', Gamepad2], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image], ['chat', 'ЖИ көмекші', Bot], ['tools', 'Сынып құралдары', TimerReset], ['profile', 'Профиль', UserRound]] as const;
+const NAV = [['app', 'Басты бет', Home], ['studio', 'Құжат құрау', FileText], ['games', 'Ойындар', Gamepad2], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image], ['chat', 'ЖИ көмекші', Bot], ['qr', 'QR код жасау', QrCode], ['tools', 'Сынып құралдары', TimerReset], ['profile', 'Профиль', UserRound]] as const;
 
 function Root() {
   const [page, id] = useRoute(), [user, setUser] = useState<User | null | undefined>(undefined), [status, setStatus] = useState<Status>({ db: true, ai: false, admin: true }), [msg, setMsg] = useState<{ s: string; bad?: boolean; n: number } | null>(null), [open, setOpen] = useState(false);
@@ -41,7 +42,7 @@ function Root() {
   else if (!user) view = <Login />;
   else if (page === 'live') view = <Host key={id} id={id} />;
   else {
-    const body = page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
+    const body = page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'qr' ? <QrPage /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
     const here = page === 'doc' ? 'studio' : page === 'game' ? 'games' : page || 'app';
     view = <div className="shell"><div className="phonebar"><button className="icon" aria-label="Мәзір" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button><Logo /></div>
       <nav className={open ? 'side open' : 'side'} aria-label="Негізгі мәзір"><a href="#/" className="home"><Logo /></a><Ornament />

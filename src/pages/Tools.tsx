@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import QRCode from 'qrcode';
 import { shuffle } from '../bank';
 import { beep } from '../games/list';
 import { Field, Note } from '../ui';
@@ -8,7 +7,7 @@ export function Tools() {
   const [names, setNames] = useState(() => localStorage.getItem('names') || '');
   useEffect(() => localStorage.setItem('names', names), [names]);
   const list = [...new Set(names.split(/[\n,]+/).map(x => x.trim()).filter(Boolean))];
-  return <><h1>Сынып құралдары</h1><div className="toolgrid"><Timer /><Grade /><section className="wide"><h2>Оқушылар тізімі</h2><Field label="Әр жолға бір оқушы" hint="Тізім тек осы браузерде сақталады, серверге жіберілмейді."><textarea rows={5} value={names} onChange={e => setNames(e.target.value)} /></Field><div className="pair"><Pick list={list} /><Groups list={list} /></div></section><Qr /></div></>;
+  return <><h1>Сынып құралдары</h1><div className="toolgrid"><Timer /><Grade /><section className="wide"><h2>Оқушылар тізімі</h2><Field label="Әр жолға бір оқушы" hint="Тізім тек осы браузерде сақталады, серверге жіберілмейді."><textarea rows={5} value={names} onChange={e => setNames(e.target.value)} /></Field><div className="pair"><Pick list={list} /><Groups list={list} /></div></section></div></>;
 }
 function Timer() {
   const [min, setMin] = useState(5), [left, setLeft] = useState(300), [on, setOn] = useState(false), end = useRef(0);
@@ -35,9 +34,4 @@ function Pick({ list }: { list: string[] }) {
 function Groups({ list }: { list: string[] }) {
   const [n, setN] = useState(3), [g, setG] = useState<string[][]>([]);
   return <div><h3>Топқа бөлу</h3><div className="row"><select aria-label="Топ саны" value={n} onChange={e => setN(+e.target.value)}>{[2, 3, 4, 5, 6, 7, 8].map(x => <option key={x} value={x}>{x} топ</option>)}</select><button className="btn" disabled={list.length < n} onClick={() => { const r: string[][] = Array.from({ length: n }, () => []); shuffle(list).forEach((x, i) => r[i % n].push(x)); setG(r) }}>Бөлу</button></div><ol className="groups">{g.map((x, i) => <li key={i}><b>{i + 1}-топ</b> {x.join(', ')}</li>)}</ol></div>;
-}
-function Qr() {
-  const [t, setT] = useState(''), [src, setSrc] = useState('');
-  useEffect(() => { let on = true; if (!t.trim()) setSrc(''); else QRCode.toDataURL(t, { width: 720, margin: 2, color: { dark: '#231015' } }).then(s => { if (on) setSrc(s) }, () => { if (on) setSrc('') }); return () => { on = false } }, [t]);
-  return <section className="wide qrtool"><div><h2>QR код</h2><Field label="Сілтеме не мәтін"><input value={t} maxLength={1000} placeholder="https://" onChange={e => setT(e.target.value)} /></Field>{src && <a className="btn" href={src} download="qr.png">PNG жүктеу</a>}</div>{src && <img className="qr" src={src} alt="QR код" />}</section>;
 }
