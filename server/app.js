@@ -1,7 +1,10 @@
 import { aiReady, chat, generateMaterial, generateImage, AIError } from './ai.js';
+import { isTool, make, song, speech } from './media.js';
 import { livePupil, liveTeacher } from './live.js';
 
 const COOKIE = 'elainplair_session', WEEK = 604_800_000, GAME = 'Ойын жинағы';
+// Pupils may open these by link; everything they need is inside the material itself.
+const OPEN = [GAME, '3D модель', 'Виртуалды зертхана', 'Сабақ сайты'];
 const enc = new TextEncoder();
 const hex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 const digest = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
@@ -88,8 +91,8 @@ export async function api(req, env, db) {
   }
   // Pupils open a game by its unguessable link without an account.
   if (at('GET', 'play')) {
-    const g = await db.first('SELECT title,grade,subject,content FROM materials WHERE id=? AND kind=?', q('id'), GAME);
-    return g ? json({ game: g }) : err('Ойын табылмады.', 404);
+    const g = await db.first('SELECT title,grade,subject,kind,content FROM materials WHERE id=?', q('id'));
+    return g && OPEN.includes(g.kind) ? json({ game: g }) : err('Ойын табылмады.', 404);
   }
 
   const pupil = await livePupil({ db, method, path, body, token: cut(req.headers.get('x-player'), 60), ip, allow });
@@ -187,40 +190,53 @@ export async function api(req, env, db) {
   }
 
   // ---- photos ----
-  if (at('GET', 'photos')) return json({ photos: await db.all("SELECT id,name,created FROM attachments WHERE owner=? AND mime LIKE 'image/%' ORDER BY created DESC LIMIT 200", user.id) });
+  if (at('GET', 'photos')) return json({ photos: await db.all("SELECT id,name,created FROM attachments WHERE owner=? AND mime LIKE 'image/%' ORDER BY created DESC LIMIT 600", user.id) });
   if (at('POST', 'photos')) {
     const data = String(body.data || '');
     if (!PHOTO.test(data) || data.length > 3_000_000) return err('JPG, PNG немесе WEBP фото таңдаңыз (2 MB дейін).');
-    if ((await db.first('SELECT COUNT(*) n FROM attachments WHERE owner=?', user.id)).n >= 200) return err('200 фото шегіне жеттіңіз. Керексізін өшіріңіз.');
+    if ((await db.first('SELECT COUNT(*) n FROM attachments WHERE owner=?', user.id)).n >= 600) return err('600 фото шегіне жеттіңіз. Керексізін өшіріңіз.');
     const id = crypto.randomUUID(), [head, b64] = data.split(',');
     await db.run('INSERT INTO attachments(id,owner,name,mime,data,created) VALUES(?,?,?,?,?,?)', id, user.id, cut(body.name, 200) || 'Фото', head.slice(5, -7), b64, Date.now());
     return json({ ok: true, id });
   }
   if (at('DELETE', 'photos')) { await db.run('DELETE FROM attachments WHERE id=? AND owner=?', cut(body.id, 60), user.id); return json({ ok: true }) }
   if (at('GET', 'photo')) {
-    const f = await db.first('SELECT mime,data FROM attachments WHERE id=? AND owner=?', q('id'), user.id);
+    const f = await db.first("SELECT a.mime,a.data FROM attachments a WHERE a.id=? AND (a.owner=? OR EXISTS(SELECT 1 FROM materials m WHERE m.owner=a.owner AND (m.published=1 OR (m.published=2 AND ?)) AND instr(m.content,'photo:'||a.id)>0))", q('id'), user.id, admin ? 1 : 0);
     if (!f || !/^image\/(png|jpeg|webp)$/.test(f.mime)) return err('Фото табылмады.', 404);
     return new Response(Uint8Array.from(atob(f.data), c => c.charCodeAt(0)), { headers: { 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
   }
 
   // ---- AI ----
-  if (method === 'POST' && ['/api/generate', '/api/image', '/api/chat'].includes(path)) {
-    if (aiReady(env) && !await allow('ai:' + user.id, 60, 3_600_000)) return err('Сағатына 60 сұраныс шегіне жеттіңіз. Кейінірек қайталаңыз.', 429);
+  if (method === 'POST' && ['/api/generate', '/api/image', '/api/chat', '/api/make', '/api/speech', '/api/song'].includes(path)) {
+    // A comic or a video lesson alone needs about ten pictures and voices.
+    if (aiReady(env) && !await allow('ai:' + user.id, 200, 3_600_000)) return err('Сағатына 200 сұраныс шегіне жеттіңіз. Кейінірек қайталаңыз.', 429);
     try {
       if (path === '/api/chat') {
         const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', text: cut(m?.text, 4000) })).filter(m => m.text);
         if (messages.at(-1)?.role !== 'user') return err('Сұрағыңызды жазыңыз.');
         return json(await chat(env, messages, user.subject));
       }
-      const topic = cut(body.topic, 501);
-      if (!topic || topic.length > 500) return err('Тақырыпты жазыңыз (500 таңбаға дейін).');
+      if (path === '/api/speech' || path === '/api/song') {
+        const text = cut(body.text, path === '/api/speech' ? 900 : 1500);
+        if (!text) return err('Мәтін бос.');
+        return json(await (path === '/api/speech' ? speech : song)(env, { text, voice: body.voice, prompt: cut(body.prompt, 400) }));
+      }
+      const topic = cut(body.topic, 801);
+      if (!topic || topic.length > (path === '/api/image' ? 800 : 500)) return err('Тақырыпты жазыңыз (500 таңбаға дейін).');
       if (path === '/api/image') return json(await generateImage(env, { prompt: topic, style: cut(body.style, 30) }));
       const grade = Number(body.grade);
       if (!Number.isInteger(grade) || grade < 1 || grade > 11) return err('Сыныпты 1–11 аралығында таңдаңыз.');
+      const input = {
+        topic, grade, subject: cut(body.subject, 100), objective: cut(body.objective, 1500), section: cut(body.section, 300), quarter: cut(body.quarter, 10), notes: cut(body.notes, 1000), goal: cut(body.goal, 1000), count: body.count,
+        language: ['kk', 'ru', 'en'].includes(body.language) ? body.language : 'kk',
+      };
+      if (path === '/api/make') {
+        if (!isTool(body.tool)) return err('Мұндай құрал жоқ.', 404);
+        return json(await make(env, { ...input, tool: body.tool, source: cut(body.source, 20_000), style: cut(body.style, 60), hours: body.hours, done: cut(body.done, 3000), url: cut(body.url, 300), html: String(body.html || '').slice(0, 80_000), edit: cut(body.edit, 1000) }));
+      }
       return json(await generateMaterial(env, {
-        topic, grade, kind: cut(body.kind, 60) || 'ҚМЖ', subject: cut(body.subject, 100), objective: cut(body.objective, 1500), section: cut(body.section, 300),
-        teacher: cut(body.teacher, 150), school: cut(body.school, 150), date: cut(body.date, 40), quarter: cut(body.quarter, 10), notes: cut(body.notes, 1000), goal: cut(body.goal, 1000), level: cut(body.level, 20), source: cut(body.source, 8000),
-        minutes: body.minutes, points: body.points, count: body.count, slides: body.slides, language: ['kk', 'ru', 'en'].includes(body.language) ? body.language : 'kk',
+        ...input, kind: cut(body.kind, 60) || 'ҚМЖ', sub: cut(body.sub, 80), teacher: cut(body.teacher, 150), school: cut(body.school, 150), date: cut(body.date, 40),
+        level: cut(body.level, 20), source: cut(body.source, 8000), minutes: body.minutes, points: body.points, slides: body.slides,
       }));
     } catch (e) { if (e instanceof AIError) return err(e.message, e.status); throw e }
   }

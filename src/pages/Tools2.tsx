@@ -1,0 +1,18 @@
+import { useState } from 'react';
+import { BarChart3, BookOpen, BookText, Box, CalendarDays, ClipboardCheck, FileText, FlaskConical, Globe, Image, Languages, Lightbulb, Mic, Microscope, Music, Newspaper, NotebookPen, PanelsTopLeft, Presentation, School, Scroll, Sparkles, Star, Stamp, Users, Video, Youtube } from 'lucide-react';
+import { useApp } from '../api';
+import { Note } from '../ui';
+
+const doc = (k: string) => 'studio/' + encodeURIComponent(k);
+const GROUPS: [string, [string, string, string, typeof Box][]][] = [
+  ['Сабақ жоспары', [['ҚМЖ', '№130 бұйрық нысаны', doc('ҚМЖ'), FileText], ['Бөлім бойынша ҚМЖ топтамасы', 'Бүкіл бөлім бір батырмамен', 'pack', BookText], ['КТЖ, жылдық жоспар', 'Күндері мен сағаты есептелген', 'year', CalendarDays], ['Дайын ашық сабақ', 'Жоспар, слайд, ойын, плакат бірге', 'open', Star], ['Зертханалық жұмыс', 'Барысы, кестесі, қорытындысы', doc('Зертханалық жұмыс'), Microscope], ['Жұмыс парақтары', 'Тапсырма мен жауап кілті', doc('Жұмыс парағы'), NotebookPen]]],
+  ['Бағалау', [['БЖБ', 'Бөлім бойынша, 7–20 балл', doc('БЖБ'), ClipboardCheck], ['ТЖБ', 'Тоқсандық, 25 не 30 балл', doc('ТЖБ'), ClipboardCheck], ['Аралық бағалау', '2–4-сынып', doc('Аралық бағалау'), ClipboardCheck], ['ҰБТ тесті', 'Бір, бірнеше жауап, сәйкестендіру', doc('ҰБТ тесті'), School], ['Оқу сауаттылығы', 'Мәтін және сұрақтар', doc('Оқу сауаттылығы'), Languages]]],
+  ['Көрнекі және медиа', [['Презентация', 'Мәтіндік слайдтар, PowerPoint', doc('Презентация'), Presentation], ['Шығармашылық презентация', 'Суретті, викториналы', 'make/show', PanelsTopLeft], ['Комикс, сторибук', 'Оқиғасы мен суреттері', 'make/story', BookOpen], ['Көрнекілік', 'Қабырғаға ілетін плакат', 'make/visual', Image], ['2D бейнедәріс', 'Анимация, дауыс, видео файл', 'make/video', Video], ['Ән мен бейне', 'Әуені бар караоке клип', 'make/music', Music], ['Видео бойынша конспект', 'YouTube сілтемесінен', 'summary', Youtube], ['3D модель, AR', '10 дайын модель және ЖИ', 'make/model', Box], ['Виртуалды зертхана', 'Интерактив тәжірибе', 'make/lab', FlaskConical], ['Сабақ сайты', 'Түсіндірме, тапсырма, тест', 'make/site', Globe]]],
+  ['Тәрбие және ата-ана', [['Сынып сағаты', 'Толық сценарий', doc('Сынып сағаты'), Users], ['Ата-аналар мен сынып жиналысы', 'Күн тәртібі, сөз, хаттама', doc('Ата-аналар жиналысы'), Users]]],
+  ['Педагогтің өз жұмысы', [['Іс қағаздары', 'Мінездеме, хаттама, өтініш', doc('Іс қағазы'), Stamp], ['Семинар, тренинг', 'Бағдарлама мен жаттығулар', doc('Семинар, тренинг'), Mic], ['Педагогикалық идея', 'Мәні, қадамдары, нәтижесі', doc('Педагогикалық идея'), Lightbulb], ['Ғылыми жоба', 'Өзектілігінен қорытындысына дейін', doc('Ғылыми жоба'), BarChart3], ['Мақала', 'Журналға, сайтқа', doc('Мақала'), Newspaper], ['Баяндама', 'Педкеңес пен конференцияға', doc('Баяндама'), Scroll]]],
+];
+export function AiTools() {
+  const { status } = useApp(), [q, setQ] = useState(''), hit = (s: string) => s.toLowerCase().includes(q.trim().toLowerCase()), list = GROUPS.map(([g, t]) => [g, t.filter(x => hit(x[0] + ' ' + x[1]))] as const).filter(x => x[1].length);
+  return <><div className="head"><h1>ЖИ құралдар</h1><input type="search" placeholder="Құрал іздеу" aria-label="Құрал іздеу" value={q} onChange={e => setQ(e.target.value)} /></div>{!status.ai && <Note>ЖИ кілті қосылмаған. Дайын 3D модельдер мен бос үлгілер кілтсіз де ашылады.</Note>}
+    {list.map(([g, t]) => <section key={g} className="cat"><h2>{g}</h2><ul>{t.map(([n, about, to, I]) => <li key={n}><a href={'#/' + to}><I size={26} /><b>{n}</b><span>{about}</span></a></li>)}</ul></section>)}{!list.length && <p className="empty"><Sparkles size={18} /> Мұндай құрал табылмады.</p>}</>;
+}

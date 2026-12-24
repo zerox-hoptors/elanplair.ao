@@ -9,6 +9,8 @@ import { Player } from '../games/Player';
 import { saveHtml } from '../games/save';
 import { Field, Grades, Logo, Modal, Note, Spin, Subjects } from '../ui';
 import { Rows } from './Home';
+import { Frame, ModelBox } from './Make';
+import { toolOf } from '../media/kinds';
 import { LiveList, LiveStart } from './Live';
 
 function useHtml() {
@@ -61,10 +63,16 @@ function Mine() {
   return <><div className="head"><h2>Менің жинақтарым</h2><a className="btn" href="#/game/new"><Plus size={18} />Жаңа жинақ</a></div>{error ? <Note bad>{error}</Note> : !data ? <Spin /> : list.length ? <Rows list={list} remove={async m => { if (confirm(`«${m.title}» өшірілсін бе?`)) try { await call('DELETE', 'materials', { id: m.id }); reload() } catch (e) { toast((e as Error).message, true) } }} /> : <p className="empty">Бір жинаққа сұрақ пен жұптарды жазасыз, сонда он бір ойынның бәрі сол сұрақтармен ойналады.</p>}</>;
 }
 const parse = (m: { title: string; subject: string; content: string }): GameSet => { let c: Partial<GameSet> = {}; try { c = JSON.parse(m.content) } catch { /* old format */ } return { title: m.title, subject: m.subject, questions: Array.isArray(c.questions) ? c.questions : [], pairs: Array.isArray(c.pairs) ? c.pairs : [] } };
-export function SharedGame({ id }: { id: string }) {
-  const { data, error } = useLoad<{ game: { title: string; subject: string; grade: number; content: string } }>('play?id=' + encodeURIComponent(id || '')), [mode, setMode] = useState(''), set = useMemo(() => data && parse(data.game), [data]), html = useHtml();
-  if (set && mode) return <Player set={set} mode={mode} save={m => html.save(set, m)} exit={() => setMode('')} />;
-  return <div className="arena"><header><a href="#/"><Logo /></a></header><main className="work">{error ? <Note bad>{error}</Note> : !set ? <Spin /> : <><h1>{set.title}</h1><p className="sub">{data!.game.subject}, {data!.game.grade}-сынып. Ойынды таңдаңыз.</p><Modes pick={setMode} /></>}</main></div>;
+/** What a pupil sees behind a link: a 3D model, a simulation, a lesson page or a set of games. */
+export function Shared({ id }: { id: string }) {
+  const { data, error } = useLoad<{ game: { title: string; subject: string; grade: number; kind: string; content: string } }>('play?id=' + encodeURIComponent(id || '')), tool = data && toolOf(data.game.kind), d = useMemo(() => { try { return tool ? JSON.parse(data!.game.content) : null } catch { return null } }, [data]);
+  if (!data || !tool || !d) return data && !tool ? <SharedGame game={data.game} /> : <div className="arena"><header><a href="#/"><Logo /></a></header><main className="work">{error || data ? <Note bad>{error || 'Файл бүлінген.'}</Note> : <Spin />}</main></div>;
+  return tool === 'model' ? <div className="arena"><header><a href="#/"><Logo /></a></header><main className="work"><h1>{d.title}</h1><ModelBox d={d} /></main></div> : <div className="fullpage"><Frame html={d.html} title={d.title} /></div>;
+}
+function SharedGame({ game }: { game: { title: string; subject: string; grade: number; content: string } }) {
+  const [mode, setMode] = useState(''), set = useMemo(() => parse(game), [game]), html = useHtml();
+  if (mode) return <Player set={set} mode={mode} save={m => html.save(set, m)} exit={() => setMode('')} />;
+  return <div className="arena"><header><a href="#/"><Logo /></a></header><main className="work"><h1>{set.title}</h1><p className="sub">{game.subject}, {game.grade}-сынып. Ойынды таңдаңыз.</p><Modes pick={setMode} /></main></div>;
 }
 
 const blankQ = (): Question => ({ q: '', options: ['', '', '', ''], answer: 0, why: '' });

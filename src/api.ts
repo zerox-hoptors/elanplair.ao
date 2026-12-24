@@ -35,8 +35,9 @@ export function useLoad<T>(path: string) {
 }
 /** Scales a photo down in the browser before it is sent. */
 export async function shrink(file: Blob, max: number, quality = .85) {
-  let img: ImageBitmap;
-  try { img = await createImageBitmap(file) } catch { throw Error('Бұл файл фото емес не пішімі қолдау таппады.') }
+  let img: ImageBitmap | HTMLImageElement;
+  // Browsers cannot make a bitmap straight from a vector picture.
+  try { if (/svg/.test(file.type)) { const url = URL.createObjectURL(file); img = new Image(); img.src = url; await img.decode().finally(() => URL.revokeObjectURL(url)) } else img = await createImageBitmap(file) } catch { throw Error('Бұл файл фото емес не пішімі қолдау таппады.') }
   const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
   c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   const x = c.getContext('2d')!;

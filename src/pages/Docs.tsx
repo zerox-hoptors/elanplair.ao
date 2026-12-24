@@ -5,14 +5,16 @@ import { call, go, useApp, useLoad, type Material } from '../api';
 import { isWide, parseBlocks, photoUrl, printDoc, saveDocx, savePptx, toMarkdown, widths, type Block } from '../export';
 import { Field, Grades, Modal, Note, Spin, Subjects } from '../ui';
 
-const MAIN = ['ҚМЖ', 'БЖБ', 'ТЖБ', 'Аралық бағалау'], MORE = ['Ашық сабақ', 'Презентация', 'Жұмыс парағы', 'PISA тапсырмасы', 'Тәрбие сағаты', 'Сценарий', 'Эссе', 'Ғылыми жоба', 'Мақала', 'Инфографика', 'Комикс'];
+const MAIN = ['ҚМЖ', 'БЖБ', 'ТЖБ', 'Аралық бағалау'], MORE = ['Ашық сабақ', 'Презентация', 'Жұмыс парағы', 'Зертханалық жұмыс', 'ҰБТ тесті', 'Оқу сауаттылығы', 'PISA тапсырмасы', 'Сынып сағаты', 'Ата-аналар жиналысы', 'Семинар, тренинг', 'Іс қағазы', 'Педагогикалық идея', 'Ғылыми жоба', 'Мақала', 'Баяндама', 'Эссе', 'Сценарий', 'Инфографика'];
+/** Kinds that come in several forms. */
+const SUB: Record<string, string[]> = { 'Іс қағазы': ['Оқушыға мінездеме', 'Сыныпқа мінездеме', 'Жиналыс хаттамасы', 'Өтініш', 'Түсініктеме хат', 'Анықтама', 'Бұйрық жобасы', 'Есеп', 'Алғыс хат', 'Ұсыныс хат', 'Акт', 'Хабарлама хат'], 'Ата-аналар жиналысы': ['Ата-аналар жиналысы', 'Сынып жиналысы', 'Ата-анамен жеке кездесу', 'Ата-аналарға арналған тренинг'], 'Семинар, тренинг': ['Семинар', 'Тренинг', 'Шеберлік сабағы (мастер-класс)', 'Коучинг'], 'Мақала': ['Әдістемелік мақала', 'Ғылыми-педагогикалық мақала', 'Газетке, сайтқа мақала'], 'Баяндама': ['Педкеңеске', 'Әдістемелік бірлестікке', 'Конференцияға', 'Ата-аналарға'] }, TESTS = ['ҰБТ тесті', 'Оқу сауаттылығы'];
 const ABOUT: Record<string, string> = { 'ҚМЖ': '№130 бұйрық нысаны: паспорт және бес бағанды сабақ барысы.', 'БЖБ': '№125 бұйрық: 5–11-сынып, 7–20 балл, 20 минут.', 'ТЖБ': '№125 бұйрық: 5–11-сынып, 25 не 30 балл, 40 минут.', 'Аралық бағалау': '2–4-сынып: 2026 жылғы 1 қыркүйектен БЖБ мен ТЖБ орнына.' };
 const PRACTICAL = ['Көркем еңбек'];
 
 export function Studio({ first }: { first?: string }) {
   const { user, status, toast } = useApp();
   const [f, setF] = useState(() => {
-    const base = { kind: 'ҚМЖ', subject: user!.subject || 'Қазақ тілі', grade: 5, topic: '', section: '', objective: '', notes: '', date: '', quarter: '1', language: 'kk', minutes: 45, points: 10, slides: 8, teacher: user!.name, school: user!.school };
+    const base = { kind: 'ҚМЖ', subject: user!.subject || 'Қазақ тілі', grade: 5, topic: '', section: '', objective: '', notes: '', date: '', quarter: '1', language: 'kk', minutes: 45, points: 10, slides: 8, sub: '', count: 10, source: '', teacher: user!.name, school: user!.school };
     try { Object.assign(base, JSON.parse(sessionStorage.getItem('studio') || '{}')) } catch { /* start fresh */ }
     const k = decodeURIComponent(first || '');
     if ([...MAIN, ...MORE].includes(k)) base.kind = k;
@@ -20,18 +22,19 @@ export function Studio({ first }: { first?: string }) {
   });
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [sec, setSec] = useState(0);
   const put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x }));
+  const subs = SUB[f.kind], sub = subs?.includes(f.sub) ? f.sub : subs?.[0] || '';
   const kind = (k: string) => put({ kind: k, points: isAssessment(k) ? maxPoints(k, f.points) : f.points, grade: k === 'Аралық бағалау' ? Math.min(4, Math.max(2, f.grade)) : k === 'БЖБ' || k === 'ТЖБ' ? Math.max(5, f.grade) : f.grade });
   useEffect(() => sessionStorage.setItem('studio', JSON.stringify(f)), [f]);
   useEffect(() => { if (!busy) return; setSec(0); const t = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(t) }, [busy]);
   const exam = isAssessment(f.kind), lesson = isLesson(f.kind), official = exam || lesson, wrong = assessmentError(f.kind, f.grade);
-  const finish = async (content: string) => { const r = await call<{ id: string }>('POST', 'materials', { title: `${f.kind}. ${f.topic}`, grade: f.grade, subject: f.subject, kind: f.kind, content }); go('doc/' + r.id) };
+  const finish = async (content: string) => { const r = await call<{ id: string }>('POST', 'materials', { title: `${sub || f.kind}. ${f.topic}`.slice(0, 200), grade: f.grade, subject: f.subject, kind: f.kind, content }); go('doc/' + r.id) };
   const run = async (blank: boolean) => {
     setError('');
     if (!f.topic.trim()) return setError('Сабақтың тақырыбын жазыңыз.');
     setBusy(true);
     try {
       if (blank) { const o = { ...f, lang: f.language, points: exam ? maxPoints(f.kind, f.points) : 0 }; await finish(exam ? renderAssessment(blankAssessment(o.points), o) : renderLesson(blankLesson(f.minutes), o)) }
-      else { const r = await call<{ content: string }>('POST', 'generate', f); await finish(r.content); toast('Құжат дайын. Қолданар алдында тексеріп шығыңыз.') }
+      else { const r = await call<{ content: string }>('POST', 'generate', { ...f, sub, source: official ? '' : f.source }); await finish(r.content); toast('Құжат дайын. Қолданар алдында тексеріп шығыңыз.') }
     } catch (e) { setError((e as Error).message) }
     setBusy(false);
   };
@@ -43,10 +46,12 @@ export function Studio({ first }: { first?: string }) {
       {lesson && <Field label="Сабақ ұзақтығы"><select value={f.minutes} onChange={e => put({ minutes: +e.target.value })}>{[45, 40, 35].map(x => <option key={x} value={x}>{x} минут</option>)}</select></Field>}
       {exam && <><Field label="Ең жоғары балл"><select value={maxPoints(f.kind, f.points)} onChange={e => put({ points: +e.target.value })}>{(f.kind === 'ТЖБ' ? LIMITS['ТЖБ'].allowed : Array.from({ length: 14 }, (_, i) => i + 7)).map((x: number) => <option key={x}>{x}</option>)}</select></Field><Field label="Тоқсан"><select value={f.quarter} onChange={e => put({ quarter: e.target.value })}>{[1, 2, 3, 4].map(x => <option key={x}>{x}</option>)}</select></Field></>}
       {f.kind === 'Презентация' && <Field label="Слайд саны"><input type="number" min={3} max={15} value={f.slides} onChange={e => put({ slides: +e.target.value })} /></Field>}
+      {subs && <Field label="Түрі"><select value={sub} onChange={e => put({ sub: e.target.value })}>{subs.map(x => <option key={x}>{x}</option>)}</select></Field>}{TESTS.includes(f.kind) && <Field label="Тапсырма саны"><select value={f.count} onChange={e => put({ count: +e.target.value })}>{(f.kind === 'ҰБТ тесті' ? [10, 15, 20, 25] : [5, 10, 15, 20]).map(x => <option key={x}>{x}</option>)}</select></Field>}
       <div className="full"><Field label={exam && f.kind === 'ТЖБ' ? 'Тоқсанда өтілген тақырыптар' : 'Тақырып'}><input maxLength={500} value={f.topic} placeholder="Мысалы: Квадрат теңдеулер" onChange={e => put({ topic: e.target.value })} /></Field></div>
       {official && <Field label="Бөлім"><input maxLength={300} value={f.section} onChange={e => put({ section: e.target.value })} /></Field>}{lesson && <Field label="Күні"><input type="date" value={f.date} onChange={e => put({ date: e.target.value })} /></Field>}
       {official && <div className="full"><Field label="Оқу мақсаты" hint="Кодымен бірге оқу бағдарламасынан көшіріңіз. Бос қалдырсаңыз, құжатта «нақтылау керек» деп белгіленеді."><textarea rows={2} maxLength={1500} value={f.objective} onChange={e => put({ objective: e.target.value })} /></Field></div>}
       {lesson && <><Field label="Педагогтің Т.А.Ә."><input maxLength={150} value={f.teacher} onChange={e => put({ teacher: e.target.value })} /></Field><Field label="Мектеп"><input maxLength={150} value={f.school} onChange={e => put({ school: e.target.value })} /></Field></>}
+      {!official && <div className="full"><Field label={f.kind === 'Іс қағазы' ? 'Құжатқа кіретін мәліметтер' : 'Пайдаланатын мәтін (міндетті емес)'} hint={f.kind === 'Іс қағазы' ? 'Оқушының толық аты-жөнін жазбаңыз, оны дайын құжатта өзіңіз толтырасыз.' : undefined}><textarea rows={3} maxLength={8000} value={f.source} onChange={e => put({ source: e.target.value })} /></Field></div>}
       <div className="full"><Field label="ЖИ-ге қосымша тілек"><textarea rows={2} maxLength={1000} value={f.notes} placeholder="Мысалы: топтық жұмыс көбірек болсын, екі оқушыға жеңілдетілген тапсырма" onChange={e => put({ notes: e.target.value })} /></Field></div>
       {wrong && <Note bad>{wrong}</Note>}{exam && !wrong && PRACTICAL.includes(f.subject) && <Note>Бұл пәннен көп жағдайда БЖБ мен ТЖБ өткізілмейді, «есептелінді» қойылады. Мектебіңіздің бағалау тәртібін тексеріңіз.</Note>}{error && <Note bad>{error}</Note>}
       <div className="row full"><button className="btn" disabled={busy || !status.ai || Boolean(wrong)}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? `Дайындалуда… ${sec} с` : 'ЖИ-мен құрастыру'}</button>{official && <button type="button" className="btn plain" disabled={busy || Boolean(wrong)} onClick={() => run(true)}>Бос үлгіні ашу</button>}</div>

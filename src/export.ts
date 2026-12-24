@@ -44,7 +44,7 @@ export function toMarkdown(blocks: Block[]) {
 }
 export const runs = (s: string) => s.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(x => x.startsWith('**') && x.endsWith('**') && x.length > 4 ? { b: true, s: x.slice(2, -2) } : { b: false, s: x });
 export const isWide = (b: Block[]) => b.some(x => x.t === 'table' && x.rows[0].length >= 5);
-export const widths = (n: number) => n === 2 ? [30, 70] : n === 5 ? [14, 30, 24, 18, 14] : Array(n).fill(100 / n);
+export const widths = (n: number) => n === 2 ? [30, 70] : n === 5 ? [14, 30, 24, 18, 14] : n === 7 ? [5, 17, 22, 23, 9, 12, 12] : Array(n).fill(100 / n);
 const fileName = (s: string) => s.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 90) || 'Elainplair-ai';
 export const photoUrl = (id: string) => '/api/photo?id=' + encodeURIComponent(id);
 
@@ -55,7 +55,7 @@ export function save(blob: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
 }
-async function loadPhoto(id: string) {
+export async function loadPhoto(id: string) {
   const r = await fetch(photoUrl(id));
   if (!r.ok) return null;
   const img = await createImageBitmap(await r.blob()), c = document.createElement('canvas');
@@ -65,7 +65,8 @@ async function loadPhoto(id: string) {
   return { data: await blob.arrayBuffer(), w: img.width, h: img.height };
 }
 
-export async function saveDocx(md: string, title: string) {
+export async function saveDocx(md: string, title: string) { save(await docxBlob(md, title), fileName(title) + '.docx') }
+export async function docxBlob(md: string, title: string) {
   const d = await import('docx'), blocks = parseBlocks(md), wide = isWide(blocks), font = 'Times New Roman';
   const text = (s: string, o: { size?: number; bold?: boolean } = {}) => runs(s).flatMap(r => r.s.split('\n').map((x, i) => new d.TextRun({ text: x, break: i ? 1 : undefined, bold: o.bold || r.b, font, size: o.size || 24 })));
   const line = { style: d.BorderStyle.SINGLE, size: 4, color: '000000' }, borders = { top: line, bottom: line, left: line, right: line }, total = wide ? 14570 : 9638;
@@ -95,7 +96,7 @@ export async function saveDocx(md: string, title: string) {
     }
   }
   const doc = new d.Document({ creator: 'Elainplair-ai', title, sections: [{ properties: { page: { size: { width: 11906, height: 16838, orientation: wide ? d.PageOrientation.LANDSCAPE : d.PageOrientation.PORTRAIT }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, children }] });
-  save(await d.Packer.toBlob(doc), fileName(title) + '.docx');
+  return d.Packer.toBlob(doc);
 }
 
 export function printDoc(md: string, title: string) {

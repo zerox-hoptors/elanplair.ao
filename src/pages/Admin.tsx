@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import { call, date, useApp, useLoad, type Material } from '../api';
 import { Field, Modal, Note, Spin, Subjects } from '../ui';
-import { link } from './Home';
+import { link } from '../media/kinds';
 
 type Req = { id: string; name: string; email: string; phone: string; school: string; subject: string; message: string; status: 'new' | 'approved' | 'rejected'; created: number };
 type Acc = { id: string; name: string; email: string; role: string; school: string; subject: string; created: number; materials: number };

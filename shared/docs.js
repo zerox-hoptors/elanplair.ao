@@ -81,6 +81,27 @@ export function normalizeGame(raw){
  return{questions,pairs};
 }
 
+// Tests in the style of ҰБТ: one answer, several answers, matching. A question with a broken key is dropped.
+export function normalizeTest(raw,n){
+ const texts=(Array.isArray(raw?.texts)?raw.texts:[]).slice(0,4).map(t=>({title:str(t?.title,200),text:str(t?.text,5000)})).filter(t=>t.text);
+ const questions=(Array.isArray(raw?.questions)?raw.questions:[]).map(q=>{
+  const type=['one','many','match'].includes(q?.type)?q.type:'one',options=list(q?.options).slice(0,8),answers=(Array.isArray(q?.answers)?q.answers:[q?.answer]).map(Number),left=type==='match'?list(q?.left).slice(0,5):[],text=Number(q?.text)||0;
+  const ok=str(q?.q)&&options.length>=3&&new Set(options).size===options.length&&answers.length&&answers.every(a=>Number.isInteger(a)&&a>=0&&a<options.length)&&(type==='one'?answers.length===1:type==='many'?new Set(answers).size===answers.length&&answers.length>=2&&answers.length<options.length:left.length>=2&&answers.length===left.length);
+  return ok?{type,q:str(q.q,1500),options,answers,left,text:texts[text-1]?text:0,why:str(q.why,600)}:null}).filter(Boolean).slice(0,n);
+ if(questions.length<Math.ceil(n*.8))throw Error('Дұрыс құрылған сұрақ аз');
+ return{texts,questions:[...questions].sort((a,b)=>(a.text||99)-(b.text||99))};
+}
+export function renderTest(p,o){
+ const L='ABCDEFGH',out=['# '+o.kind+'. '+o.topic,'',o.subject+', '+o.grade+'-сынып','','Аты-жөні: ______________________  Күні: __________  Балл: ____',''];let open=0;
+ p.questions.forEach((q,i)=>{
+  if(q.text&&q.text!==open){open=q.text;const t=p.texts[open-1];out.push('## '+(t.title||'Мәтін '+open),'',t.text.replace(/\n+/g,'\n\n'),'')}
+  if(!q.text&&open){open=0;out.push('## Мәтінсіз тапсырмалар','')}
+  out.push(`**${i+1}.** ${q.q.replace(/\n+/g,' ')}${q.type==='many'?' (бірнеше дұрыс жауап)':q.type==='match'?' (сәйкестендіріңіз)':''}`,'');
+  q.left.forEach((x,k)=>out.push(`${k+1}) ${x}`,''));q.options.forEach((x,k)=>out.push(`${L[k]}) ${x}`,''));
+ });
+ out.push('## Жауап кілті (мұғалімге)','',table(['№','Дұрыс жауап','Түсіндірме'],p.questions.map((q,i)=>[i+1,q.type==='match'?q.answers.map((a,k)=>`${k+1} – ${L[a]}`).join(', '):[...q.answers].sort().map(a=>L[a]).join(', '),q.why])));
+ return out.join('\n');
+}
 // Empty official forms for teachers who prefer to write everything themselves, or when AI is off.
 const LINE='…';
 export const blankLesson=(minutes=45)=>{const m=lessonMinutes(minutes);return normalizeLesson({goals:[LINE],values:LINE,stages:[['Сабақтың басы',5],['Сабақтың ортасы',m-10],['Сабақтың соңы',5]].map(([name,min])=>({name,minutes:min,teacher:LINE,student:LINE,assessment:LINE,resources:LINE}))},m)};
