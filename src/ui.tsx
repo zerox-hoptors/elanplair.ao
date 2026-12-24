@@ -2,14 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { SUBJECTS } from './api';
 
-const PATCH = ['#00707f', '#ffd23e', '#d13f28', '#8fd3e6', '#1f7a4c', '#fff7df', '#17233b'];
-/** «Құрақ көрпе»: a quilt of two-colour squares, the mark of the whole site. */
-export function Quilt({ cols, rows, className = '', size = 40 }: { cols: number; rows: number; className?: string; size?: number }) {
-  return <svg className={'quilt ' + className} viewBox={`0 0 ${cols * size} ${rows * size}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">{Array.from({ length: cols * rows }, (_, i) => {
-    const c = i % cols, r = Math.floor(i / cols), k = (c * 3 + r * 5 + (c * r) % 4) % 7, x = c * size, y = r * size, s = size + .4, flip = (c + r) % 2;
-    return <g key={i} transform={`translate(${x} ${y})`}><rect width={s} height={s} fill={PATCH[k]} /><path d={flip ? `M0 0H${s}V${s}z` : `M${s} 0V${s}H0z`} fill={PATCH[(k + 2 + (r % 3)) % 7]} /></g>;
-  })}</svg>;
-}
 /** A narrow strip of the quilt. */
 export const Ornament = () => <span className="ornament" aria-hidden="true" />;
 export const Logo = () => <span className="logo"><img src="/icon.svg" alt="" width="34" height="34" />Elainplair-ai</span>;
