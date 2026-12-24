@@ -65,7 +65,7 @@ test('locks, gifts, freezing, help and the end', async () => {
   await right(s.tasks[0], a); assert.equal((await me(b)).tasks[0].digit, null);
   await db.run('UPDATE quest_players SET seen=1 WHERE name=?', 'Али'); assert.equal((await me(b)).tasks[0].digit, digit(g, 0, 4));
   // Help costs time and leaves the right option; the second tap is free.
-  const before = s.leftIn; await call('POST', 'quest-help', { task: 5 }, b); s = await call('POST', 'quest-help', { task: 5 }, b);
+  const before = (await me(b)).leftIn; await call('POST', 'quest-help', { task: 5 }, b); s = await call('POST', 'quest-help', { task: 5 }, b);
   assert.ok(before - s.leftIn >= 30_000 && before - s.leftIn < 32_000); assert.equal(s.tasks[1].wrong.length, 2); assert.equal(s.tasks[1].hint, 'көмек'); assert.ok(!s.tasks[1].wrong.includes(s.tasks[1].options.indexOf('дұрыс')));
   await db.run('UPDATE quest_teams SET freezes=2,keys=1 WHERE team=0');
   s = await call('POST', 'quest-freeze', { team: 1 }, b); assert.equal(s.freezes, 1); assert.match((await right((await me(c)).tasks[0], c)).note, /мұздап/);

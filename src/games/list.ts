@@ -3,6 +3,7 @@ export type Mode = { id: string; name: string; text: string; is3d?: boolean; use
 export const GROUPS = [['3d', '3D ойындар'], ['team', 'Топпен ойнау'], ['solo', 'Сұрақ-жауап'], ['word', 'Сөз бен жұп']] as const;
 const m = (group: Mode['group'], uses: Mode['uses'], id: string, name: string, text: string): Mode => ({ id, name, text, uses, group, is3d: group === '3d' });
 export const MODES: Mode[] = [
+  m('3d', 'questions', 'map', 'Қазақстан картасы', 'Бүркітпен 20 өңірге ұшып, картаны ашасыз. Жалғыз не 2–4 топпен.'),
   m('3d', 'questions', 'race', 'Атпен жарыс', 'Дұрыс жауап атты алға шаптырады. Жалғыз не 2–4 топпен.'),
   m('3d', 'questions', 'eagle', 'Қыран', 'Бүркітпен ұшып, дұрыс жауап жазылған шеңберден өтіңіз.'),
   m('3d', 'questions', 'asyk', 'Асық ату', 'Сақаны көздеп, дұрыс жауаптың асығын атып түсіріңіз.'),

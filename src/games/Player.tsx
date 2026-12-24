@@ -8,6 +8,7 @@ import { Bingo, Cards, Cross, Domino, Guess, Rain, Type } from './words';
 import { beep, MODES, sound, store, wordsOf } from './list';
 
 const Race = lazy(() => import('./deep').then(m => ({ default: m.Race }))), ArcadeGame = lazy(() => import('./deep').then(m => ({ default: m.ArcadeGame })));
+const Kz = lazy(() => import('./Kz'));
 const FLAT: Record<string, ComponentType<GameProps>> = { match: Match, memory: Memory, quiz: Quiz, teams: Teams, truth: Truth, word: Word, search: Search, tug: Tug, xo: Xo, ladders: Ladders, wheel: Wheel, bomb: Bomb, million: Million, blitz: Blitz, hidden: Hidden, whack: Whack, snake: Snake, maze: Maze, escape: Escape, cards: Cards, domino: Domino, bingo: Bingo, rain: Rain, type: Type, guess: Guess, cross: Cross };
 type Result = { score: number; max: number; text?: string };
 export function Player({ set, mode, exit, save }: { set: GameSet; mode: string; exit: () => void; save?: (mode: string) => void }) {
@@ -16,7 +17,7 @@ export function Player({ set, mode, exit, save }: { set: GameSet; mode: string; 
   const done = (r: Result) => { setRes(r); if (mode !== 'race') beep('win') };
   const lack = m.uses === 'questions' ? set.questions.length < 2 : m.uses === 'words' ? wordsOf(set, mode === 'search' ? 11 : 12).length < 3 : set.pairs.length < 3;
   const p = { set, done };
-  const game = () => { const G = FLAT[mode]; return G ? <G {...p} key={round} /> : mode === 'race' ? <Race {...p} key={round} /> : <ArcadeGame {...p} key={round} id={mode} /> };
+  const game = () => { const G = FLAT[mode]; return G ? <G {...p} key={round} />  : mode === 'map' ? <Kz {...p} key={round} /> : mode === 'race' ? <Race {...p} key={round} /> : <ArcadeGame {...p} key={round} id={mode} /> };
   const share = res && res.max ? res.score / res.max : 1;
   return <div className={'player' + (m.is3d ? ' is3d' : '')} ref={box}>
     <header><button className="icon" aria-label="Ойыннан шығу" onClick={exit}><ArrowLeft size={20} /></button><div><b>{m.name}</b><span>{set.title}</span></div>{save && <button className="icon" aria-label="Осы ойынды HTML файл қылып жүктеу" title="HTML жүктеу" onClick={() => save(mode)}><Download size={20} /></button>}<button className="icon" aria-label={snd ? 'Дыбысты өшіру' : 'Дыбысты қосу'} onClick={() => { sound.on = !snd; store.set('sound', snd ? '0' : '1'); setSnd(!snd) }}>{snd ? <Volume2 size={20} /> : <VolumeX size={20} />}</button><button className="icon" aria-label="Толық экран" onClick={() => document.fullscreenElement ? document.exitFullscreen() : box.current?.requestFullscreen?.().catch(() => {})}><Maximize size={20} /></button></header>

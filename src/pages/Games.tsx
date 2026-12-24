@@ -56,7 +56,7 @@ function Maker({ play, made, set, saved }: { play: (s: GameSet, mode: string) =>
 export function Arena({ open }: { open?: boolean }) {
   const [, m = '', sub] = useRoute(), { user } = useApp(), name = decodeURIComponent(sub || ''), [mode, setMode] = useState(open && MODES.some(x => x.id === m) ? m : ''), [subject, setSubject] = useState(SUBJECTS.includes(name) ? name : user?.subject && SUBJECTS.includes(user.subject) ? user.subject : 'Қазақ тілі');
   const bank = useMemo(() => bankSet(subject), [subject]), [chosen, setChosen] = useState<{ set: GameSet; id: string } | null>(null), set = chosen?.set || bank, [ai, setAi] = useState<{ set: GameSet; id: string } | null>(null), [own, setOwn] = useState<GameSet | null>(null), html = useHtml();
-  useEffect(() => { if (open && MODES.some(x => x.id === m)) setMode(m); if (!open && m === 'play' && MODES.some(x => x.id === sub)) setMode(sub) }, [m, sub]);
+  useEffect(() => { if (open && MODES.some(x => x.id === m)) setMode(m); if (!open && m === 'play' && MODES.some(x => x.id === sub)) { setMode(sub); return () => setMode('') } }, [m, sub]);
   if (mode) return <Player set={own || set} mode={mode} save={m => html.save(own || set, m)} exit={() => { setMode(''); setOwn(null); if (open) go('arena//' + encodeURIComponent(subject)); else if (m === 'play') go('games') }} />;
   const what = m === 'live' ? 'Тірі жарыс' : m === 'quest' ? '3D квест' : '', tab = m === 'ai' || m === 'mine' ? m : 'play';
   const source = <Source subject={subject} setSubject={setSubject} chosen={chosen} choose={setChosen} ai={ai} set={set} />;
