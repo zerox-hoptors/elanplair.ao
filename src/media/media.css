@@ -12,7 +12,6 @@
 @media(max-width:600px){.fix{grid-template-columns:1fr}.terms>div{grid-template-columns:1fr 1fr}.terms>div b{grid-column:1}.terms>div span{grid-column:2;grid-row:1;text-align:right}.sbar{grid-template-columns:auto 1fr}.sbar input{grid-column:1/-1;grid-row:1}.sbar span{text-align:right}.mview{height:56vh}.cat ul{grid-template-columns:1fr 1fr}.cat a{grid-template-columns:1fr;gap:6px;padding:12px}.cat svg{grid-row:auto}}
 
 .cat{margin-top:22px}.cat h2{font-size:20px}.cat ul{grid-template-columns:repeat(auto-fill,minmax(236px,1fr));gap:8px;margin-top:8px}.cat a{padding:12px 14px}@media(max-width:600px){.cat ul{grid-template-columns:minmax(0,1fr)}.cat a{grid-template-columns:auto 1fr;gap:0 14px;padding:11px 14px}.cat svg{grid-row:1/3}}
-/* The photo stays out of the downloadable games */
-.login{background:linear-gradient(90deg,#073b4c40,#073b4c8c 55%,#073b4cd9),url(../assets/login.webp) center/cover var(--deep)}
-@media(min-width:900px){.login form{justify-self:end;margin-right:max(24px,9vw)}}
-@media(max-width:899px){.login{background:linear-gradient(#073b4c33,#073b4c99),url(../assets/login.webp) center/cover var(--deep)}}
+/* The picture stays out of the downloadable games. On a phone the bull walks above the form, on a computer beside it. */
+.login{background:url(../assets/login.webp) 0 60px/auto 340px no-repeat,linear-gradient(#621b77 200px,#742062 0)}.login form{align-self:end;margin-top:290px}
+@media(min-width:900px){.login{background:url(../assets/login.webp) left bottom/cover #210c57}.login form{align-self:center;margin-top:0;justify-self:end;margin-right:4vw}}
