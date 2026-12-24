@@ -213,7 +213,7 @@ export async function api(req, env, db) {
       if (!Number.isInteger(grade) || grade < 1 || grade > 11) return err('Сыныпты 1–11 аралығында таңдаңыз.');
       return json(await generateMaterial(env, {
         topic, grade, kind: cut(body.kind, 60) || 'ҚМЖ', subject: cut(body.subject, 100), objective: cut(body.objective, 1500), section: cut(body.section, 300),
-        teacher: cut(body.teacher, 150), school: cut(body.school, 150), date: cut(body.date, 40), quarter: cut(body.quarter, 10), notes: cut(body.notes, 1000),
+        teacher: cut(body.teacher, 150), school: cut(body.school, 150), date: cut(body.date, 40), quarter: cut(body.quarter, 10), notes: cut(body.notes, 1000), goal: cut(body.goal, 1000), level: cut(body.level, 20), source: cut(body.source, 8000),
         minutes: body.minutes, points: body.points, count: body.count, slides: body.slides, language: ['kk', 'ru', 'en'].includes(body.language) ? body.language : 'kk',
       }));
     } catch (e) { if (e instanceof AIError) return err(e.message, e.status); throw e }

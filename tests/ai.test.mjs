@@ -42,3 +42,9 @@ test('an empty OpenAI balance is not reported as a temporary limit', async () =>
   stub(() => Response.json({ error: { code: 'rate_limit_exceeded' } }, { status: 429 }));
   await assert.rejects(ask(), e => e.status === 429);
 });
+test('games follow the learning objective, lesson goal, level and lesson text', async () => {
+  const seen = stub(() => gemini([{ text: JSON.stringify({ questions: Array(6).fill({ q: 'q', options: ['1', '2', '3', '4'], answer: 2 }), pairs: 'абвг'.split('').map(x => [x, x + '1']) }) }]));
+  await generateMaterial(env, { ...base, kind: 'Ойын жинағы', count: 6, objective: '7.2.1.1 күшті есептейді', goal: 'Гук заңын қолданады', level: 'hard', source: 'F = kx', quarter: '2' });
+  const p = seen[0].body.contents[0].parts[0].text;
+  for (const x of ['7.2.1.1 күшті есептейді', 'Сабақ мақсаты: Гук заңын қолданады', 'F = kx', 'Қиындығы күрделі', 'Тоқсан: 2', 'мақсаттың ешқайсысы сұрақсыз қалмасын']) assert.ok(p.includes(x), x);
+});
