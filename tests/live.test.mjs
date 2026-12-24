@@ -88,3 +88,26 @@ test('only the owner leads, a removed pupil is out, deleting clears names', asyn
   await call('DELETE', 'live', { id }, teacher);
   assert.equal((await db.first('SELECT COUNT(*) n FROM live_players')).n, 0);
 });
+test('the game moves on by itself, whoever asks, and exactly once', async () => {
+  const { db, call, teacher, id, look, join, step } = await setup();
+  const kids = await Promise.all(['Али', 'Дана', 'Ерасыл'].map(join)), all = () => Promise.all(kids.map(k => call('GET', 'live-me', null, k)));
+  await db.run('UPDATE live SET auto=7 WHERE id=?', id); await step('next');
+  assert.ok((await all()).every(m => m.phase === 'question' && m.at === 0));
+  // The board is gone; the time runs out.
+  await db.run('UPDATE live SET opens=1,closes=2 WHERE id=?', id); await all();
+  let me = await all(); assert.ok(me.every(m => m.phase === 'reveal' && m.at === 0 && m.nextIn > 5000 && m.nextIn <= 7000));
+  const pass = () => db.run('UPDATE live SET next=1 WHERE id=?', id);
+  await pass(); await all(); me = await all(); assert.ok(me.every(m => m.phase === 'question' && m.at === 1), 'one step, not three');
+  // «Hold» keeps the answer on the board.
+  assert.equal((await step('reveal')).phase, 'reveal');
+  assert.equal((await call('POST', 'live-step', { id, action: 'hold', phase: 'reveal', at: 1 }, teacher)).nextIn, null);
+  await all(); assert.equal((await look()).at, 1);
+  // A server that died half-way through counting does not lock the class.
+  await db.run('UPDATE live SET scored=0,closes=1 WHERE id=?', id); await all(); assert.equal((await all())[0].phase, 'reveal');
+  await step('next'); await step('reveal'); await pass(); await all(); assert.ok((await all()).every(m => m.phase === 'end'));
+});
+test('an older database gets the new columns', async () => {
+  const file = 'file:' + path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'old-')), 't.sqlite'), db = await openDb(file);
+  await db.run('ALTER TABLE live DROP COLUMN auto'); await db.run('ALTER TABLE live DROP COLUMN next'); db.close();
+  const again = await openDb(file); assert.deepEqual(await again.all('SELECT auto,next FROM live'), []);
+});

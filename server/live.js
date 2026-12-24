@@ -21,8 +21,8 @@ function hiddenFor(player, at, question) {
 }
 /** Totals are always counted from the answers, so running it twice changes nothing. */
 async function count(db, g, upTo) {
-  const questions = JSON.parse(g.content), players = await db.all('SELECT id FROM live_players WHERE game=?', g.id);
-  const answers = new Map((await db.all('SELECT player,at,choice,ms,x2 FROM live_answers WHERE game=? AND at<=?', g.id, upTo)).map(a => [a.player + ':' + a.at, a]));
+  const questions = JSON.parse(g.content), [players, given] = await db.read([['SELECT id FROM live_players WHERE game=?', g.id], ['SELECT player,at,choice,ms,x2 FROM live_answers WHERE game=? AND at<=?', g.id, upTo]]);
+  const answers = new Map(given.map(a => [a.player + ':' + a.at, a]));
   const list = players.map(p => {
     let score = 0, streak = 0, right = 0, gain = 0;
     for (let at = 0; at <= upTo; at++) {
@@ -33,10 +33,34 @@ async function count(db, g, upTo) {
     }
     return ['UPDATE live_players SET score=?,streak=?,right=?,gain=? WHERE id=?', score, streak, right, gain, p.id];
   });
-  await db.batch([...list, ['UPDATE live SET scored=? WHERE id=?', upTo, g.id]]);
+  // The pause before the next question starts when the results are ready.
+  await db.batch([...list, ['UPDATE live SET next=CASE WHEN auto>0 AND scored<? THEN ? + auto*1000 ELSE next END,scored=? WHERE id=?', upTo, Date.now(), upTo, g.id]]);
+}
+/** Only one caller closes the question; the rest see that it is closed. */
+async function reveal(db, g) {
+  const now = Date.now(), r = await db.run("UPDATE live SET phase='reveal',closes=?,next=0 WHERE id=? AND phase='question' AND at=?", now, g.id, g.at);
+  if (r.rowsAffected || (g.phase === 'reveal' && g.scored < g.at)) await count(db, g, g.at);
+}
+async function next(db, g) {
+  const opens = Date.now() + READ + (isGold(g.at + 1, g.total) ? 1500 : 0);
+  await db.run("UPDATE live SET phase='question',at=?,opens=?,closes=?,next=0 WHERE id=? AND at=? AND phase=?", g.at + 1, opens, opens + g.seconds * 1000, g.id, g.at, g.phase);
+}
+async function finish(db, g) {
+  // An unfinished question does not count.
+  const last = phaseOf(g) === 'question' ? g.at - 1 : g.at;
+  await db.batch([["UPDATE live SET phase='end',code='' WHERE id=?", g.id], ['DELETE FROM live_answers WHERE game=? AND at>?', g.id, last]]);
+  await count(db, g, last);
+}
+/** Moves the game on when its time has come. Any phone or the board may call it, so one frozen screen never stops the class. */
+async function tick(db, g) {
+  const now = Date.now(), late = g.phase === 'question' ? now > g.closes + GRACE : g.phase === 'reveal' && g.scored < g.at ? now > g.closes + 3000 : g.phase === 'reveal' && g.next > 0 && now >= g.next;
+  if (!late) return false;
+  const full = 'content' in g ? g : { ...g, ...await db.first('SELECT content FROM live WHERE id=?', g.id) };
+  if (phaseOf(g) === 'question') await reveal(db, full); else if (g.at + 1 < g.total) await next(db, g); else await finish(db, full);
+  return true;
 }
 const phaseOf = g => g.phase === 'reveal' && g.scored < g.at ? 'question' : g.phase;
-const LIGHT = 'g.id,g.code,g.title,g.subject,g.seconds,g.teams,g.total,g.phase,g.at,g.opens,g.closes,g.scored';
+const LIGHT = 'g.id,g.code,g.title,g.subject,g.seconds,g.teams,g.total,g.phase,g.at,g.opens,g.closes,g.scored,g.auto,g.next';
 
 /** Pupils, no account. Returns null when the path is not a live one. */
 export async function livePupil({ db, method, path, body, token, ip, allow }) {
@@ -58,20 +82,25 @@ export async function livePupil({ db, method, path, body, token, ip, allow }) {
   if (!path.startsWith('/api/live-')) return null;
   const known = { '/api/live-me': 'GET', '/api/live-answer': 'POST', '/api/live-fifty': 'POST', '/api/live-emote': 'POST' };
   if (known[path] !== method) return null;
-  const p = token ? await db.first(`SELECT ${LIGHT},p.id player,p.name,p.avatar,p.team,p.score,p.streak,p.right,p.gain,p.fifty,p.seen,json_extract(g.content,'$['||MAX(g.at,0)||']') question FROM live_players p JOIN live g ON g.id=p.game WHERE p.id=?`, token) : null;
+  // Everything a phone needs comes in one query: with a class of thirty every extra trip is felt.
+  const look = () => db.first(`SELECT ${LIGHT},p.id player,p.name,p.avatar,p.team,p.score,p.streak,p.right,p.gain,p.fifty,p.seen,json_extract(g.content,'$['||MAX(g.at,0)||']') question,
+    (SELECT choice FROM live_answers a WHERE a.game=g.id AND a.at=g.at AND a.player=p.id) choice,
+    EXISTS(SELECT 1 FROM live_answers a WHERE a.game=g.id AND a.player=p.id AND a.x2=1) used,
+    CASE WHEN g.phase IN ('reveal','end') THEN (SELECT COUNT(*) FROM live_players o WHERE o.game=g.id AND o.score>p.score)+1 END place,
+    (SELECT COUNT(*) FROM live_players o WHERE o.game=g.id) players
+    FROM live_players p JOIN live g ON g.id=p.game WHERE p.id=?`, token);
+  let p = token ? await look() : null;
+  if (p && path === '/api/live-me' && await tick(db, p)) p = await look();
   if (!p) return fail('Сіз бұл жарыста жоқсыз. Кодты теріп, қайта кіріңіз.', 404);
   const q = JSON.parse(p.question), phase = phaseOf(p);
 
   if (path === '/api/live-me') {
-    if (p.seen < now - 8000) await db.run('UPDATE live_players SET seen=? WHERE id=?', now, p.player);
-    const out = { phase, at: p.at, total: p.total, title: p.title, name: p.name, avatar: p.avatar, team: p.team, score: p.score, streak: p.streak, right: p.right };
-    if (phase === 'question' || phase === 'reveal') {
-      const mine = await db.first('SELECT choice FROM live_answers WHERE game=? AND at=? AND player=?', p.id, p.at, p.player);
-      Object.assign(out, { gold: isGold(p.at, p.total), q: q.q, options: q.options, choice: mine?.choice ?? null, opensIn: p.opens - now, closesIn: p.closes - now, limit: p.seconds * 1000, hidden: p.fifty === p.at ? hiddenFor(p.player, p.at, q) : [] });
-      if (phase === 'reveal') Object.assign(out, { answer: q.answer, why: q.why, gain: p.gain });
-    }
-    if (phase === 'question') out.x2 = !await db.first('SELECT 1 FROM live_answers WHERE game=? AND player=? AND x2=1', p.id, p.player), out.fifty = p.fifty < 0;
-    if (phase === 'reveal' || phase === 'end') Object.assign(out, await db.first('SELECT SUM(score>?)+1 place,COUNT(*) players FROM live_players WHERE game=?', p.score, p.id));
+    const t = Date.now(), out = { phase, at: p.at, total: p.total, title: p.title, name: p.name, avatar: p.avatar, team: p.team, score: p.score, streak: p.streak, right: p.right };
+    if (p.seen < t - 8000) await db.run('UPDATE live_players SET seen=? WHERE id=?', t, p.player);
+    if (phase === 'question' || phase === 'reveal') Object.assign(out, { gold: isGold(p.at, p.total), q: q.q, options: q.options, choice: p.choice ?? null, opensIn: p.opens - Date.now(), closesIn: p.closes - Date.now(), limit: p.seconds * 1000, hidden: p.fifty === p.at ? hiddenFor(p.player, p.at, q) : [] });
+    if (phase === 'question') Object.assign(out, { x2: !p.used, fifty: p.fifty < 0 });
+    if (phase === 'reveal') Object.assign(out, { answer: q.answer, why: q.why, gain: p.gain, nextIn: p.next ? Math.max(0, p.next - Date.now()) : null });
+    if (phase === 'reveal' || phase === 'end') Object.assign(out, { place: p.place, players: p.players });
     return ok(out);
   }
   if (path === '/api/live-emote') {
@@ -102,20 +131,21 @@ export async function liveTeacher({ db, method, path, body, q, user }) {
     const list = (Array.isArray(body.questions) ? body.questions : []).slice(0, 40).map(x => ({ q: cut(x?.q, 300), options: (Array.isArray(x?.options) ? x.options : []).map(o => cut(o, 120)), answer: Number(x?.answer), why: cut(x?.why, 400) })).filter(x => x.q && x.options.length === 4 && x.options.every(Boolean) && new Set(x.options).size === 4 && [0, 1, 2, 3].includes(x.answer));
     if (list.length < 2) return fail('Тірі жарысқа кемінде 2 толық сұрақ керек.');
     const questions = (body.shuffle === false ? list : shuffle(list)).map(x => { const order = shuffle([0, 1, 2, 3]); return { ...x, options: order.map(i => x.options[i]), answer: order.indexOf(x.answer) } });
-    const id = crypto.randomUUID(), seconds = SECONDS.includes(Number(body.seconds)) ? Number(body.seconds) : 20, teams = [2, 3, 4].includes(Number(body.teams)) ? Number(body.teams) : 0;
+    const id = crypto.randomUUID(), seconds = SECONDS.includes(Number(body.seconds)) ? Number(body.seconds) : 20, teams = [2, 3, 4].includes(Number(body.teams)) ? Number(body.teams) : 0, auto = [0, 7, 12, 20].includes(Number(body.auto)) ? Number(body.auto) : 0;
     await db.run("UPDATE live SET phase='end',code='' WHERE code<>'' AND created<?", now - DAY / 2);
     for (let i = 0; i < 8; i++) {
       const code = String(100_000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900_000);
-      const r = await db.run("INSERT OR IGNORE INTO live(id,code,owner,title,subject,content,total,seconds,teams,phase,at,opens,closes,scored,created) VALUES(?,?,?,?,?,?,?,?,?,'lobby',-1,0,0,-1,?)", id, code, user.id, cut(body.title, 200) || 'Тірі жарыс', cut(body.subject, 100), JSON.stringify(questions), questions.length, seconds, teams, now);
+      const r = await db.run("INSERT OR IGNORE INTO live(id,code,owner,title,subject,content,total,seconds,teams,phase,at,opens,closes,scored,created,auto) VALUES(?,?,?,?,?,?,?,?,?,'lobby',-1,0,0,-1,?,?)", id, code, user.id, cut(body.title, 200) || 'Тірі жарыс', cut(body.subject, 100), JSON.stringify(questions), questions.length, seconds, teams, now, auto);
       if (r.rowsAffected) return ok({ id });
     }
     return fail('Код құрылмады. Қайталап көріңіз.', 503);
   }
   if (!['/api/live', '/api/live-step', '/api/live-kick'].includes(path)) return null;
   const id = cut(method === 'GET' ? q('id') : body.id, 60);
-  const g = await db.first('SELECT * FROM live WHERE id=? AND owner=?', id, user.id);
+  let g = await db.first('SELECT * FROM live WHERE id=? AND owner=?', id, user.id);
   if (!g) return fail('Жарыс табылмады.', 404);
   const questions = JSON.parse(g.content);
+  let stale = false;
 
   if (at('DELETE', 'live')) {
     await db.batch([['DELETE FROM live_answers WHERE game=?', id], ['DELETE FROM live_players WHERE game=?', id], ['DELETE FROM live WHERE id=?', id]]);
@@ -128,32 +158,32 @@ export async function liveTeacher({ db, method, path, body, q, user }) {
   }
   if (at('POST', 'live-step')) {
     // `at` and `phase` say what the board showed, so a double click never skips a question.
-    if (body.phase !== phaseOf(g) || Number(body.at) !== g.at) return ok({ stale: true });
-    if (body.action === 'reveal' && g.phase !== 'lobby' && g.phase !== 'end') {
-      await db.run("UPDATE live SET phase='reveal' WHERE id=? AND phase='question' AND at=?", id, g.at);
-      await count(db, g, g.at);
-    } else if (body.action === 'next' && (g.phase === 'lobby' || phaseOf(g) === 'reveal') && g.at + 1 < questions.length) {
-      const opens = now + READ + (isGold(g.at + 1, questions.length) ? 1500 : 0);
-      await db.run("UPDATE live SET phase='question',at=?,opens=?,closes=? WHERE id=? AND at=? AND phase=?", g.at + 1, opens, opens + g.seconds * 1000, id, g.at, g.phase);
-    } else if (body.action === 'end' && g.phase !== 'end') {
-      // An unfinished question does not count.
-      const last = phaseOf(g) === 'question' ? g.at - 1 : g.at;
-      await db.batch([["UPDATE live SET phase='end',code='' WHERE id=?", id], ['DELETE FROM live_answers WHERE game=? AND at>?', id, last]]);
-      await count(db, g, last);
-    } else return ok({ stale: true });
-    return ok({ ok: true });
-  }
-  if (!at('GET', 'live')) return null;
-  const phase = phaseOf(g), players = (await db.all('SELECT id,name,avatar,team,score,streak,right,gain,seen,emote,emote_at FROM live_players WHERE game=? ORDER BY score DESC,joined', id)).map(({ seen, ...p }) => ({ ...p, here: seen > now - 25_000 }));
+    stale = body.phase !== phaseOf(g) || Number(body.at) !== g.at;
+    if (!stale) {
+      if (body.action === 'reveal' && g.phase !== 'lobby' && g.phase !== 'end') await reveal(db, g);
+      else if (body.action === 'next' && (g.phase === 'lobby' || phaseOf(g) === 'reveal') && g.at + 1 < questions.length) await next(db, g);
+      else if (body.action === 'hold' && g.phase === 'reveal') await db.run("UPDATE live SET next=0 WHERE id=? AND phase='reveal' AND at=?", id, g.at);
+      else if (body.action === 'end' && g.phase !== 'end') await finish(db, g);
+    }
+    // The new picture goes back with the same answer, so the board does not have to ask again.
+  } else if (!at('GET', 'live')) return null;
+  else if (!await tick(db, g)) return ok(await board(db, g, questions, now));
+  g = await db.first('SELECT * FROM live WHERE id=?', id);
+  return g ? ok({ ...await board(db, g, questions, Date.now()), ...(stale && { stale }) }) : fail('Жарыс табылмады.', 404);
+}
+/** What the board shows. */
+async function board(db, g, questions, now) {
+  const id = g.id;
+  const [list, a] = await db.read([['SELECT id,name,avatar,team,score,streak,right,gain,seen,emote,emote_at FROM live_players WHERE game=? ORDER BY score DESC,joined', id], g.phase === 'end' ? ['SELECT at,choice,COUNT(*) n FROM live_answers WHERE game=? GROUP BY at,choice', id] : ['SELECT player,choice FROM live_answers WHERE game=? AND at=?', id, g.at]]);
+  const phase = phaseOf(g), players = list.map(({ seen, ...p }) => ({ ...p, here: seen > now - 25_000 }));
   const out = { id, code: g.code, title: g.title, subject: g.subject, phase, at: g.at, total: questions.length, seconds: g.seconds, teams: g.teams, created: g.created, players };
   if (phase === 'question' || phase === 'reveal') {
-    const x = questions[g.at], a = await db.all('SELECT player,choice FROM live_answers WHERE game=? AND at=?', id, g.at);
+    const x = questions[g.at];
     Object.assign(out, { gold: isGold(g.at, questions.length), q: x.q, options: x.options, answered: a.map(y => y.player), opensIn: g.opens - now, closesIn: g.closes - now, limit: g.seconds * 1000 });
-    if (phase === 'reveal') Object.assign(out, { answer: x.answer, why: x.why, counts: x.options.map((_, i) => a.filter(y => y.choice === i).length) });
+    if (phase === 'reveal') Object.assign(out, { answer: x.answer, why: x.why, counts: x.options.map((_, i) => a.filter(y => y.choice === i).length), nextIn: g.next ? Math.max(0, g.next - now) : null });
   }
   if (phase === 'end') {
-    const a = await db.all('SELECT at,choice,COUNT(*) n FROM live_answers WHERE game=? GROUP BY at,choice', id);
     out.stats = questions.map((x, i) => { const mine = a.filter(y => y.at === i), all = mine.reduce((s, y) => s + y.n, 0); return { q: x.q, answer: x.options[x.answer], why: x.why, all, right: mine.find(y => y.choice === x.answer)?.n || 0 } }).filter(x => x.all);
   }
-  return ok(out);
+  return out;
 }

@@ -4,9 +4,9 @@ export type User = { id: string; email: string; name: string; role: 'admin' | 't
 export type Material = { id: string; title: string; grade: number; subject: string; kind: string; content: string; published: 0 | 1 | 2; created: number; author?: string; mine?: number };
 export type Status = { db: boolean; ai: boolean; admin: boolean };
 
-export async function call<T = { ok: true }>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T = { ok: true }>(method: string, path: string, body?: unknown, limit = 0): Promise<T> {
   let r: Response;
-  try { r = await fetch('/api/' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined }) }
+  try { r = await fetch('/api/' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: limit ? AbortSignal.timeout(limit) : undefined }) }
   catch { throw Error('Интернет байланысы жоқ. Қосылымды тексеріңіз.') }
   const d = await r.json().catch(() => null);
   if (!r.ok) throw Error(d?.error || (r.status === 504 ? 'ЖИ жауабы тым ұзаққа созылды. Қайталап көріңіз.' : 'Сервер жауап бермеді. Қайталап көріңіз.'));

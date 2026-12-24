@@ -114,12 +114,28 @@ export function createStage(canvas: HTMLCanvasElement, o: { fov?: number; lift?:
     tufts.instanceMatrix.needsUpdate = true;
   };
 
+  // Weak computers get a simpler picture instead of a stuttering one.
+  let detail = Math.min(devicePixelRatio, 2), slow = 0, seen = 0, level = 0;
+  const lighten = (gap: number) => {
+    if (gap > 400 || level > 3) return; // the tab was hidden
+    seen++; if (gap > 34) slow++;
+    if (seen < 24) return;
+    if (slow > 12) {
+      level++;
+      if (level === 1) detail = Math.min(detail, 1);
+      if (level === 2) { key.castShadow = false; tufts.count = 500 }
+      if (level === 3) detail = .7;
+      if (level > 3) { tufts.visible = false; detail = .5 }
+      size();
+    }
+    seen = slow = 0;
+  };
   let raf = 0, last = 0, time = 0, grassAt = NaN;
   let tick: (dt: number, t: number) => void = () => {};
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const size = () => {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(detail);
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     // Games keep their action above the answer buttons.
@@ -127,6 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, o: { fov?: number; lift?:
     camera.updateProjectionMatrix();
   };
   const frame = (now: number) => {
+    if (raf && last) lighten(now - last);
     const dt = Math.min(.05, (now - last) / 1000 || 0);
     last = now; time += dt;
     tick(dt, time);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import QRCode from 'qrcode';
-import { ArrowLeft, Check, Download, Flag, Loader2, Maximize, Play, Trash2, Users, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Check, Download, Flag, Loader2, Maximize, Pause, Play, Trash2, Users, Volume2, VolumeX, X } from 'lucide-react';
 import type { GameSet } from '../bank';
 import { call, date, go, useApp, useLoad } from '../api';
 import { save } from '../export';
@@ -11,28 +11,52 @@ import { Field, Logo, Modal, Note, Spin } from '../ui';
 const TEAMS = ['Бүркіт', 'Барыс', 'Тұлпар', 'Көкжал'], AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], EMOTES = ['👏', '🔥', '😂', '😮', '💪', '❤️'], ABCD = 'ABCD';
 type Phase = 'lobby' | 'question' | 'reveal' | 'end';
 type P = { id: string; name: string; avatar: string; team: number; score: number; streak: number; right: number; gain: number; here: boolean; emote: string; emote_at: number };
-type Game = { id: string; code: string; title: string; subject: string; phase: Phase; at: number; total: number; seconds: number; teams: number; created: number; players: P[]; gold: boolean; q: string; options: string[]; answered: string[]; opensIn: number; closesIn: number; limit: number; answer: number; why: string; counts: number[]; stats: { q: string; answer: string; why: string; all: number; right: number }[] };
-type Me = { phase: Phase; at: number; total: number; title: string; name: string; avatar: string; team: number; score: number; streak: number; right: number; gold: boolean; q: string; options: string[]; choice: number | null; opensIn: number; closesIn: number; limit: number; hidden: number[]; answer: number; why: string; gain: number; x2: boolean; fifty: boolean; place: number; players: number };
+type Game = { id: string; code: string; title: string; subject: string; phase: Phase; at: number; total: number; seconds: number; teams: number; created: number; players: P[]; gold: boolean; q: string; options: string[]; answered: string[]; opensIn: number; closesIn: number; limit: number; answer: number; why: string; counts: number[]; nextIn: number | null; stats: { q: string; answer: string; why: string; all: number; right: number }[] };
+type Me = { phase: Phase; at: number; total: number; title: string; name: string; avatar: string; team: number; score: number; streak: number; right: number; gold: boolean; q: string; options: string[]; choice: number | null; opensIn: number; closesIn: number; limit: number; hidden: number[]; answer: number; why: string; gain: number; x2: boolean; fifty: boolean; place: number; players: number; nextIn: number | null };
 /** Turns «in N ms» from the server into this device's clock, so a wrong phone clock does not matter. */
-const stamp = <T extends { opensIn: number; closesIn: number }>(d: T) => { const t = performance.now(); return { ...d, opens: t + (d.opensIn || 0), closes: t + (d.closesIn || 0) } };
+const stamp = <T extends { opensIn: number; closesIn: number; nextIn: number | null }>(d: T) => { const t = performance.now(); return { ...d, next: typeof d.nextIn === 'number' ? t + d.nextIn : 0, opens: t + (d.opensIn || 0), closes: t + (d.closesIn || 0) } };
 function useNow(on: boolean, every = 100) {
   const [now, set] = useState(() => performance.now());
   useEffect(() => { if (!on) return; set(performance.now()); const t = setInterval(() => set(performance.now()), every); return () => clearInterval(t) }, [on, every]);
   return now;
 }
+/** A request that hangs on weak Wi-Fi is dropped, so the next one can go through. */
+const LIMIT = 7000;
+/** Keeps asking for news: `delay` says when, and coming back to the page or to the network asks at once. */
+function usePoll(load: () => Promise<void>, delay: () => number, on: boolean, keys: unknown[]) {
+  const when = useRef(delay); when.current = delay;
+  useEffect(() => {
+    if (!on) return;
+    let live = true, t: ReturnType<typeof setTimeout>, turn = 0;
+    const loop = async () => { const mine = ++turn; clearTimeout(t); await load(); if (live && mine === turn) t = setTimeout(loop, when.current()) };
+    void loop();
+    const back = () => { if (!document.hidden) void loop() };
+    document.addEventListener('visibilitychange', back); addEventListener('online', back); addEventListener('pageshow', back);
+    return () => { live = false; clearTimeout(t); document.removeEventListener('visibilitychange', back); removeEventListener('online', back); removeEventListener('pageshow', back) };
+  }, [load, on, ...keys]);
+}
+/** The screen stays lit during the game. */
+function useAwake() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | null = null, live = true;
+    const ask = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then(l => { if (live) lock = l; else void l.release() }, () => {}) };
+    ask(); document.addEventListener('visibilitychange', ask);
+    return () => { live = false; document.removeEventListener('visibilitychange', ask); void lock?.release().catch(() => {}) };
+  }, []);
+}
 const average = (list: P[], t: number) => { const mine = list.filter(p => p.team === t); return mine.length ? Math.round(mine.reduce((s, p) => s + p.score, 0) / mine.length) : 0 };
 
 // ---------- Starting ----------
 export function LiveStart({ set, close }: { set: GameSet; close: () => void }) {
-  const { user, toast } = useApp(), [seconds, setSeconds] = useState(20), [teams, setTeams] = useState(0), [mix, setMix] = useState(true), [busy, setBusy] = useState(false);
+  const { user, toast } = useApp(), [seconds, setSeconds] = useState(20), [teams, setTeams] = useState(0), [mix, setMix] = useState(true), [auto, setAuto] = useState(12), [busy, setBusy] = useState(false);
   const start = async () => {
     setBusy(true);
-    try { const r = await call<{ id: string }>('POST', 'live', { title: set.title, subject: set.subject, questions: set.questions, seconds, teams, shuffle: mix }); go('live/' + r.id) } catch (e) { toast((e as Error).message, true); setBusy(false) }
+    try { const r = await call<{ id: string }>('POST', 'live', { title: set.title, subject: set.subject, questions: set.questions, seconds, teams, auto, shuffle: mix }); go('live/' + r.id) } catch (e) { toast((e as Error).message, true); setBusy(false) }
   };
   return <Modal title="Тірі жарыс" close={close}>{!user ? <><p>Тірі жарысты ұстаз өз аккаунтынан бастайды.</p><a className="btn" href="#/login">Кіру</a></>
     : set.questions.length < 2 ? <p>Бұл жинақта сұрақ аз. Кемінде 2 толық сұрақ қосыңыз.</p>
       : <><p>«{set.title}», {set.questions.length} сұрақ. Оқушылар QR не код арқылы телефоннан кіреді, аккаунт керек емес.</p>
-        <div className="pair2"><Field label="Бір сұраққа уақыт"><select value={seconds} onChange={e => setSeconds(+e.target.value)}>{[10, 20, 30, 60].map(x => <option key={x} value={x}>{x} секунд</option>)}</select></Field><Field label="Ойнау түрі"><select value={teams} onChange={e => setTeams(+e.target.value)}><option value={0}>Әркім өзі үшін</option>{[2, 3, 4].map(x => <option key={x} value={x}>{x} топ</option>)}</select></Field></div>
+        <div className="pair2"><Field label="Бір сұраққа уақыт"><select value={seconds} onChange={e => setSeconds(+e.target.value)}>{[10, 20, 30, 60].map(x => <option key={x} value={x}>{x} секунд</option>)}</select></Field><Field label="Ойнау түрі"><select value={teams} onChange={e => setTeams(+e.target.value)}><option value={0}>Әркім өзі үшін</option>{[2, 3, 4].map(x => <option key={x} value={x}>{x} топ</option>)}</select></Field><Field label="Келесі сұраққа өту"><select value={auto} onChange={e => setAuto(+e.target.value)}>{[7, 12, 20].map(x => <option key={x} value={x}>Өзі өтеді, {x} секундтан кейін</option>)}<option value={0}>Батырманы өзім басамын</option></select></Field></div>
         <label className="tick"><input type="checkbox" checked={mix} onChange={e => setMix(e.target.checked)} />Сұрақтардың ретін араластыру</label>
         <button className="btn" disabled={busy} onClick={start}>{busy ? <Loader2 className="turn" size={18} /> : <Play size={18} />}Кодты шығару</button></>}</Modal>;
 }
@@ -64,16 +88,12 @@ export function Host({ id }: { id: string }) {
   const box = useRef<HTMLDivElement>(null), seen = useRef<Map<string, number> | null>(null), auto = useRef(''), order = useRef(0);
   const load = useCallback(async () => {
     const n = ++order.current;
-    try { const d = await call<Game>('GET', 'live?id=' + id); if (n === order.current) { setG(stamp(d)); setLost(false); setError('') } } catch (e) { if (n === order.current) { setLost(true); setError((e as Error).message) } }
+    try { const d = await call<Game>('GET', 'live?id=' + id, undefined, LIMIT); if (n === order.current) { setG(stamp(d)); setLost(false); setError('') } } catch (e) { if (n === order.current) { setLost(true); setError((e as Error).message) } }
   }, [id]);
   const phase = g?.phase;
   useEffect(() => { document.body.classList.add('playing'); return () => document.body.classList.remove('playing') }, []);
-  useEffect(() => {
-    let on = true, t: ReturnType<typeof setTimeout>;
-    const loop = async () => { await load(); if (on && phase !== 'end') t = setTimeout(loop, phase === 'reveal' ? 1600 : 1000) };
-    loop();
-    return () => { on = false; clearTimeout(t) };
-  }, [load, phase]);
+  useAwake();
+  usePoll(load, () => phase === 'reveal' ? g?.next ? Math.min(1600, Math.max(150, g.next - performance.now() + 60)) : 1600 : 1000, phase !== 'end', [phase, g?.at]);
   const url = g?.code ? `${location.origin}/#/join/${g.code}` : '';
   useEffect(() => { if (url) QRCode.toDataURL(url, { width: 640, margin: 1, color: { dark: '#231015' } }).then(setQr) }, [url]);
   // Pupils' reactions fly over the board once each.
@@ -84,13 +104,14 @@ export function Host({ id }: { id: string }) {
     fresh.forEach(p => seen.current!.set(p.id, p.emote_at));
     if (!first && fresh.length) { setFly(f => [...f.slice(-24), ...fresh.map(p => ({ k: p.id + p.emote_at, e: p.emote, n: p.name, x: 6 + Math.random() * 84 }))]) }
   }, [g]);
-  const step = useCallback(async (action: 'next' | 'reveal' | 'end') => {
+  const step = useCallback(async (action: 'next' | 'reveal' | 'hold' | 'end') => {
     if (!g) return;
     setBusy(true);
-    try { await call('POST', 'live-step', { id, action, phase: g.phase, at: g.at }); await load() } catch (e) { toast((e as Error).message, true) }
+    const n = ++order.current;
+    try { const d = await call<Game>('POST', 'live-step', { id, action, phase: g.phase, at: g.at }, 10_000); if (n === order.current) { setG(stamp(d)); setLost(false) } } catch (e) { toast((e as Error).message, true); void load() }
     setBusy(false);
   }, [g, id, load]);
-  const now = useNow(phase === 'question'), left = g ? g.closes - now : 0, reading = g ? g.opens - now : 0;
+  const now = useNow(phase === 'question' || (phase === 'reveal' && Boolean(g?.next)), phase === 'question' ? 200 : 500), left = g ? g.closes - now : 0, reading = g ? g.opens - now : 0;
   // Time is up, or everyone who is still here has answered.
   useEffect(() => {
     if (!g || g.phase !== 'question') { auto.current = ''; return }
@@ -117,7 +138,7 @@ export function Host({ id }: { id: string }) {
         {reading > 0 ? <p className="lread">{g.gold ? '⭐ Алтын сұрақ! Ұпай екі есе. Мұқият оқыңыз' : 'Сұрақты оқып шығыңыз'}</p> : <div className="answers">{g.options.map((o, i) => <div key={i} className={'a' + i}><b>{ABCD[i]}</b>{o}</div>)}</div>}
         <div className="lwho">{g.players.map(p => <span key={p.id} title={p.name} className={g.answered.includes(p.id) ? 'on' : ''}>{p.avatar}</span>)}<button className="btn plain" disabled={busy || reading > 0} onClick={() => step('reveal')}>Жауабын көрсету</button></div></div>}
       {g.phase === 'reveal' && <div className="lr"><section><h1>{g.q}</h1><div className="answers">{g.options.map((o, i) => <div key={i} className={`a${i} ${i === g.answer ? 'right' : 'dim'}`}><b>{i === g.answer ? <Check size={20} /> : ABCD[i]}</b><span>{o}</span><em>{g.counts[i]}</em></div>)}</div>{g.why && <p className="lwhy">{g.why}</p>}
-        <button className="btn gold big" disabled={busy} onClick={() => step(g.at + 1 < g.total ? 'next' : 'end')}>{busy ? <Loader2 className="turn" size={20} /> : null}{g.at + 2 === g.total && g.total >= 3 ? 'Алтын сұраққа өту' : g.at + 1 < g.total ? 'Келесі сұрақ' : 'Жеңімпаздарды көру'}</button></section>
+        <button className="btn gold big" disabled={busy} onClick={() => step(g.at + 1 < g.total ? 'next' : 'end')}>{busy ? <Loader2 className="turn" size={20} /> : null}{g.at + 2 === g.total && g.total >= 3 ? 'Алтын сұраққа өту' : g.at + 1 < g.total ? 'Келесі сұрақ' : 'Жеңімпаздарды көру'}{g.next > 0 && ` (${Math.max(0, Math.ceil((g.next - now) / 1000))})`}</button>{g.next > 0 && <button className="btn plain lhold" disabled={busy} onClick={() => step('hold')}><Pause size={20} />Тоқтата тұру</button>}</section>
         <section className="ltable"><div className="lrace"><Scene kind="baige" data={riders(g.players)} k={id + g.at} /></div><Teams g={g} /><ol>{g.players.slice(0, 5).map((p, i) => <li key={p.id}><b>{i + 1}</b><i>{p.avatar}</i><span>{p.name}{p.streak > 1 && <small>🔥 {p.streak} қатарынан</small>}</span><strong>{p.score}</strong><em>{p.gain ? '+' + p.gain : ''}</em></li>)}</ol></section></div>}
       {g.phase === 'end' && <Final g={g} />}
       <div className="lfly" aria-hidden="true">{fly.map(f => <span key={f.k} style={{ left: f.x + '%' }} onAnimationEnd={() => setFly(l => l.filter(x => x.k !== f.k))}>{f.e}<small>{f.n}</small></span>)}</div></main></div>;
@@ -148,9 +169,9 @@ async function saveXlsx(g: Game) {
 // ---------- The pupil's phone ----------
 class Gone extends Error {}
 async function pupil<T>(method: string, path: string, token: string, body?: unknown): Promise<T> {
-  const r = await fetch('/api/' + path, { method, headers: { 'x-player': token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined }), d = await r.json().catch(() => null);
+  const r = await fetch('/api/' + path, { method, headers: { 'x-player': token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(LIMIT) }), d = await r.json().catch(() => null);
   if (r.status === 404) throw new Gone(d?.error || 'Жарыс табылмады.');
-  if (!r.ok) throw Error(d?.error || 'Сервер жауап бермеді.');
+  if (!r.ok || !d) throw Error(d?.error || 'Сервер жауап бермеді.');
   return d;
 }
 const KEY = 'live-player';
@@ -181,24 +202,20 @@ function Phone({ token, out }: { token: string; out: (s?: string) => void }) {
     try { const d = await pupil<Me>('GET', 'live-me', token); if (n === order.current) { setMe(stamp(d)); setLost(false) } } catch (e) { if (e instanceof Gone) out(e.message); else if (n === order.current) setLost(true) }
   }, [token]);
   const phase = me?.phase, answered = Boolean(me && (me.choice !== null || picked?.at === me.at));
-  useEffect(() => {
-    let on = true, t: ReturnType<typeof setTimeout>;
-    // While a pupil is thinking there is little to ask the server about.
-    const every = phase === 'question' && !answered ? 2500 : 1400;
-    const loop = async () => { await load(); if (on && phase !== 'end') t = setTimeout(loop, every + Math.random() * 300) };
-    loop();
-    const back = () => { if (!document.hidden) void load() };
-    document.addEventListener('visibilitychange', back);
-    return () => { on = false; clearTimeout(t); document.removeEventListener('visibilitychange', back) };
-  }, [load, phase, answered]);
+  useAwake();
+  // While a pupil is thinking there is little to ask about, but the phone wakes up exactly when the picture should change.
+  usePoll(load, () => {
+    const t = performance.now(), soon = !me || lost ? 1200 : phase === 'question' ? answered ? 1100 : Math.min(2500, Math.max(300, me.closes - t + 1700)) : phase === 'reveal' && me.next ? Math.min(1200, Math.max(200, me.next - t + 120)) : phase === 'reveal' ? 800 : 1100;
+    return soon + Math.random() * 250;
+  }, phase !== 'end', [phase, me?.at, answered]);
   useEffect(() => { setX2(false); setMsg('') }, [me?.at]);
   useEffect(() => { if (!me || me.phase !== 'reveal' || told.current === me.at + '') return; told.current = me.at + ''; const good = me.choice === me.answer; beep(good ? 'good' : 'bad'); navigator.vibrate?.(good ? 80 : [60, 60, 60]) }, [me]);
-  const now = useNow(phase === 'question');
+  const now = useNow(phase === 'question', 200);
   if (!me) return <main>{lost ? <p className="jwait">Байланыс жоқ, қайта қосылып жатыр…</p> : <Spin />}</main>;
   const answer = async (i: number) => {
     if (answered) return;
     setPicked({ at: me.at, i }); setMsg('');
-    try { const r = await pupil<{ choice: number }>('POST', 'live-answer', token, { at: me.at, choice: i, x2 }); setPicked({ at: me.at, i: r.choice }) } catch (e) { if (e instanceof Gone) return out(e.message); setPicked(null); setMsg(e instanceof TypeError ? 'Байланыс үзілді. Жауапты қайта басыңыз.' : (e as Error).message); void load() }
+    try { const r = await pupil<{ choice: number }>('POST', 'live-answer', token, { at: me.at, choice: i, x2 }); setPicked({ at: me.at, i: r.choice }) } catch (e) { if (e instanceof Gone) return out(e.message); setPicked(null); setMsg(e instanceof TypeError || (e as Error).name === 'TimeoutError' ? 'Байланыс үзілді. Жауапты қайта басыңыз.' : (e as Error).message); void load() }
   };
   const fifty = async () => { try { const r = await pupil<{ hidden: number[] }>('POST', 'live-fifty', token, { at: me.at }); setMe(m => m && { ...m, hidden: r.hidden, fifty: false }) } catch (e) { setMsg((e as Error).message) } };
   const emote = (e: string) => { setCool(true); setTimeout(() => setCool(false), 1200); pupil('POST', 'live-emote', token, { e }).catch(() => {}) };
