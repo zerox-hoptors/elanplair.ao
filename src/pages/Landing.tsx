@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { call, go, SUBJECTS, useApp } from '../api';
+import { art, subjectArt } from '../art';
 import { Modes } from '../games/Modes';
 import { ART3D, COUNT3D, MODES } from '../games/list';
 import { Field, Logo, Note, Ornament, Subjects } from '../ui';
@@ -21,8 +22,8 @@ export function Landing() {
     <section id="play" className="play"><div className="band"><h2>{MODES.length} ойын, {COUNT3D}-і 3D</h2><p>Тақырыпты жазсаңыз, ЖИ сұрақтарын құрастырып береді. Дайын ойынды сілтемемен жібересіз не интернетсіз ашылатын HTML файл қылып жүктейсіз. Әр пәннің дайын сұрақтары аккаунтсыз да ашық.</p>
       <div className="shots">{SHOW.map(m => <a key={m.id} href={`#/arena/${m.id}`}><img src={ART3D[m.id]} alt="" loading="lazy" width="800" height="500" /><b>{m.name}</b><span>{m.text}</span></a>)}</div>
       <Modes pick={id => go('arena/' + id)} /></div></section>
-    <section className="band subjects"><h2>16 пән</h2><ul>{SUBJECTS.map(s => <li key={s}><a href={`#/arena//${encodeURIComponent(s)}`}>{s}</a></li>)}</ul></section>
-    <section id="apply" className="apply"><div className="band"><div><h2>Аккаунт ашуға өтініш</h2><p>Тіркелуді тек әкімші жасайды. Өтінішіңізді қарап болған соң, логин мен құпиясөзді телефоныңызға не поштаңызға жібереді.</p></div><Apply /></div></section>
+    <section className="band subjects"><h2>16 пән</h2><ul>{SUBJECTS.map(s => <li key={s}><a href={`#/arena//${encodeURIComponent(s)}`}><img src={subjectArt(s)} alt="" loading="lazy" width="800" height="600" /><b>{s}</b></a></li>)}</ul></section>
+    <section id="apply" className="apply"><div className="band"><div><h2>Аккаунт ашуға өтініш</h2><p>Тіркелуді тек әкімші жасайды. Өтінішіңізді қарап болған соң, логин мен құпиясөзді телефоныңызға не поштаңызға жібереді.</p><img src={art('books')} alt="" loading="lazy" width="800" height="600" /></div><Apply /></div></section>
     <footer><Ornament /><div className="band"><Logo /><p>ЖИ дайындаған құжатты сабаққа қолданар алдында тексеріп шығыңыз.</p><a href="#/login">Кіру</a></div></footer></div>;
 }
 const SHOW = ['race', 'eagle', 'penalty', 'space', 'bridge', 'archery'].map(id => MODES.find(m => m.id === id)!);

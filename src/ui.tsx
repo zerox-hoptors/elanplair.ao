@@ -4,7 +4,7 @@ import { SUBJECTS } from './api';
 
 /** A narrow strip of the quilt. */
 export const Ornament = () => <span className="ornament" aria-hidden="true" />;
-export const Logo = () => <span className="logo"><img src="/icon.svg" alt="" width="34" height="34" />Elainplair-ai</span>;
+export const Logo = () => <span className="logo"><img src="/icon.svg?v=2" alt="" width="34" height="34" />Elainplair-ai</span>;
 export const Spin = ({ text = 'Жүктелуде…' }) => <p className="spin" role="status"><Loader2 className="turn" size={20} />{text}</p>;
 export const Note = ({ children, bad }: { children: ReactNode; bad?: boolean }) => <p className={'note' + (bad ? ' bad' : '')} role={bad ? 'alert' : undefined}>{children}</p>;
 /** Search text without the letters that a Russian keyboard lacks: «кмж» finds «ҚМЖ». */
