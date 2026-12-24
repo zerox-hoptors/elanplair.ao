@@ -6,7 +6,7 @@ import { call, date, go, useApp, useLoad } from '../api';
 import { beep, sound, store } from '../games/list';
 import { kui } from '../games/kui';
 import type { Rooms, Theme } from '../three/rooms';
-import { Field, Logo, Modal, Note, Spin } from '../ui';
+import { Field, Logo, Modal, More, Note, Spin } from '../ui';
 import { Gone, LIMIT, pupil, saveTables, TEAMS, useAwake, useNow, usePoll } from './Live';
 
 const COLORS = ['#c8262f', '#1466b8', '#2c7d3f', '#a85a00', '#6a3fa0', '#0b7a83', '#b3246f', '#4c5561'], AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], ABCD = 'ABCD';
@@ -50,7 +50,7 @@ export function QuestStart({ set, close }: { set: GameSet; close: () => void }) 
 export function QuestList() {
   const { data, reload } = useLoad<{ quests: { id: string; title: string; phase: string; players: number; rooms: number; created: number }[] }>('quests'), { toast } = useApp();
   if (!data?.quests.length) return null;
-  return <><div className="head"><h2>3D квесттер</h2></div><ul className="rows">{data.quests.map(g => <li key={g.id}><a href={'#/quest/' + g.id}><b className={'tag ' + (g.phase === 'end' ? '' : 'g')}>{g.phase === 'end' ? 'Нәтиже' : 'Жүріп жатыр'}</b><span className="t">{g.title}</span><small>{g.players} оқушы, {g.rooms} бөлме. {date(g.created)}</small></a><button className="icon" aria-label={'Өшіру: ' + g.title} onClick={async () => { if (confirm(`«${g.title}» квесті мен нәтижесі өшірілсін бе?`)) try { await call('DELETE', 'quest', { id: g.id }); reload() } catch (e) { toast((e as Error).message, true) } }}><Trash2 size={18} /></button></li>)}</ul></>;
+  return <><div className="head"><h2>3D квесттер</h2></div><More list={data.quests} n={5}>{part => <ul className="rows">{part.map(g => <li key={g.id}><a href={'#/quest/' + g.id}><b className={'tag ' + (g.phase === 'end' ? '' : 'g')}>{g.phase === 'end' ? 'Нәтиже' : 'Жүріп жатыр'}</b><span className="t">{g.title}</span><small>{g.players} оқушы, {g.rooms} бөлме. {date(g.created)}</small></a><button className="icon" aria-label={'Өшіру: ' + g.title} onClick={async () => { if (confirm(`«${g.title}» квесті мен нәтижесі өшірілсін бе?`)) try { await call('DELETE', 'quest', { id: g.id }); reload() } catch (e) { toast((e as Error).message, true) } }}><Trash2 size={18} /></button></li>)}</ul>}</More></>;
 }
 
 // ---------- The teacher's board ----------

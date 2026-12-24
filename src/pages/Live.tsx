@@ -6,7 +6,7 @@ import { call, date, go, useApp, useLoad } from '../api';
 import { save } from '../export';
 import { beep, sound, store } from '../games/list';
 import { kui } from '../games/kui';
-import { Field, Logo, Modal, Note, Spin } from '../ui';
+import { Field, Logo, Modal, More, Note, Spin } from '../ui';
 
 export const TEAMS = ['Бүркіт', 'Барыс', 'Тұлпар', 'Көкжал', 'Сұңқар', 'Арыстан', 'Арқар', 'Жолбарыс'], AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], EMOTES = ['👏', '🔥', '😂', '😮', '💪', '❤️'], ABCD = 'ABCD';
 type Phase = 'lobby' | 'question' | 'reveal' | 'end';
@@ -63,7 +63,7 @@ export function LiveStart({ set, close }: { set: GameSet; close: () => void }) {
 export function LiveList() {
   const { data, reload } = useLoad<{ lives: { id: string; title: string; phase: Phase; players: number; total: number; created: number }[] }>('lives'), { toast } = useApp();
   if (!data?.lives.length) return null;
-  return <><div className="head"><h2>Тірі жарыстар</h2></div><ul className="rows">{data.lives.map(g => <li key={g.id}><a href={'#/live/' + g.id}><b className={'tag ' + (g.phase === 'end' ? '' : 'g')}>{g.phase === 'end' ? 'Нәтиже' : 'Жүріп жатыр'}</b><span className="t">{g.title}</span><small>{g.players} оқушы, {g.total} сұрақ. {date(g.created)}</small></a><button className="icon" aria-label={'Өшіру: ' + g.title} onClick={async () => { if (confirm(`«${g.title}» жарысы мен оқушылардың нәтижесі өшірілсін бе?`)) try { await call('DELETE', 'live', { id: g.id }); reload() } catch (e) { toast((e as Error).message, true) } }}><Trash2 size={18} /></button></li>)}</ul></>;
+  return <><div className="head"><h2>Тірі жарыстар</h2></div><More list={data.lives} n={5}>{part => <ul className="rows">{part.map(g => <li key={g.id}><a href={'#/live/' + g.id}><b className={'tag ' + (g.phase === 'end' ? '' : 'g')}>{g.phase === 'end' ? 'Нәтиже' : 'Жүріп жатыр'}</b><span className="t">{g.title}</span><small>{g.players} оқушы, {g.total} сұрақ. {date(g.created)}</small></a><button className="icon" aria-label={'Өшіру: ' + g.title} onClick={async () => { if (confirm(`«${g.title}» жарысы мен оқушылардың нәтижесі өшірілсін бе?`)) try { await call('DELETE', 'live', { id: g.id }); reload() } catch (e) { toast((e as Error).message, true) } }}><Trash2 size={18} /></button></li>)}</ul>}</More></>;
 }
 
 // ---------- The teacher's board ----------
