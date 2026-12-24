@@ -11,7 +11,10 @@ async function post(url,headers,body,deadline){
  return{r,d:await r.json().catch(()=>({}))};
 }
 const gemini=(env,model,body,deadline)=>post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{'x-goog-api-key':env.GEMINI_API_KEY},body,deadline);
+// OpenAI answers 429 both for "too fast" and for "no money on the account"; only the first goes away by waiting.
+const unpaid=d=>['insufficient_quota','billing_hard_limit_reached','billing_not_active'].includes(d.error?.code)||d.error?.type==='insufficient_quota';
 function fail(last){
+ if(last===402)return new AIError('OpenAI (GPT) балансы бос. Әкімші platform.openai.com → Billing бөлімінде балансты толтыруы керек.',402);
  if(last===429)return new AIError('ЖИ лимиті уақытша біткен. Біраздан кейін қайталаңыз.',429);
  if(last===400||last===401||last===403)return new AIError('ЖИ кілті жарамсыз немесе рұқсаты жоқ. Әкімші серверлік кілтті тексеруі керек.',502);
  return new AIError('ЖИ қызметі уақытша жауап бермеді. Қайталап көріңіз.',503);
@@ -27,7 +30,7 @@ async function complete(env,prompt,json,deadline){
   }catch(e){if(e instanceof AIError)throw e;last=504;console.warn('Gemini failed',model,e?.message)}
  }
  if(env.OPENAI_API_KEY){const model=env.OPENAI_MODEL||'gpt-4.1-mini';
-  try{const{r,d}=await post('https://api.openai.com/v1/chat/completions',{Authorization:'Bearer '+env.OPENAI_API_KEY},{model,messages:[{role:'user',content:prompt}],max_completion_tokens:16000,...(json?{response_format:{type:'json_object'}}:{})},deadline);last=r.status;
+  try{const{r,d}=await post('https://api.openai.com/v1/chat/completions',{Authorization:'Bearer '+env.OPENAI_API_KEY},{model,messages:[{role:'user',content:prompt}],max_completion_tokens:16000,...(json?{response_format:{type:'json_object'}}:{})},deadline);last=unpaid(d)?402:r.status;if(!r.ok)console.warn('OpenAI refused',r.status,d.error?.code||'');
    const text=String(d.choices?.[0]?.message?.content||'').trim();if(r.ok&&text)return{text,provider:'OpenAI',model};
   }catch(e){if(e instanceof AIError)throw e;last=504;console.warn('OpenAI failed',e?.message)}
  }
@@ -99,7 +102,7 @@ export async function generateImage(env,{prompt,style}){
    if(r.ok)last=422;if([401,403].includes(last))break;
   }catch(e){if(e instanceof AIError)throw e;last=504;console.warn('Image model failed',model,e?.message)}
  }
- if(env.OPENAI_API_KEY)try{const model=env.OPENAI_IMAGE_MODEL||'gpt-image-1',{r,d}=await post('https://api.openai.com/v1/images/generations',{Authorization:'Bearer '+env.OPENAI_API_KEY},{model,prompt:text,size:'1024x1024',quality:'medium'},deadline);last=r.status;
+ if(env.OPENAI_API_KEY)try{const model=env.OPENAI_IMAGE_MODEL||'gpt-image-1',{r,d}=await post('https://api.openai.com/v1/images/generations',{Authorization:'Bearer '+env.OPENAI_API_KEY},{model,prompt:text,size:'1024x1024',quality:'medium'},deadline);last=unpaid(d)?402:r.status;if(!r.ok)console.warn('OpenAI image refused',r.status,d.error?.code||'');
   if(r.ok&&d.data?.[0]?.b64_json)return{image:'data:image/png;base64,'+d.data[0].b64_json,model};
  }catch(e){if(e instanceof AIError)throw e;last=504;console.warn('OpenAI image failed',e?.message)}
  if(last===422)throw new AIError('Бұл сипаттама бойынша сурет шықпады. Басқаша сипаттап көріңіз.',422);

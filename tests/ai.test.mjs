@@ -34,3 +34,11 @@ test('games, chat, pictures and provider errors', async () => {
   await assert.rejects(chat(env, [{ role: 'user', text: 'x' }], ''), e => e.status === 429);
   await assert.rejects(chat({}, [], ''), e => e.status === 503);
 });
+test('an empty OpenAI balance is not reported as a temporary limit', async () => {
+  const gpt = { OPENAI_API_KEY: 'test' }, ask = () => chat(gpt, [{ role: 'user', text: 'x' }], '');
+  stub(() => Response.json({ error: { code: 'insufficient_quota', type: 'insufficient_quota' } }, { status: 429 }));
+  await assert.rejects(ask(), e => e.status === 402 && /балансы бос/.test(e.message));
+  await assert.rejects(generateImage(gpt, { prompt: 'x', style: 'photo' }), e => e.status === 402);
+  stub(() => Response.json({ error: { code: 'rate_limit_exceeded' } }, { status: 429 }));
+  await assert.rejects(ask(), e => e.status === 429);
+});
