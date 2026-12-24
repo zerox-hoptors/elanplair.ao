@@ -1,4 +1,5 @@
 import { aiReady, chat, generateMaterial, generateImage, AIError } from './ai.js';
+import { livePupil, liveTeacher } from './live.js';
 
 const COOKIE = 'elainplair_session', WEEK = 604_800_000, GAME = 'Ойын жинағы';
 const enc = new TextEncoder();
@@ -91,8 +92,13 @@ export async function api(req, env, db) {
     return g ? json({ game: g }) : err('Ойын табылмады.', 404);
   }
 
+  const pupil = await livePupil({ db, method, path, body, token: cut(req.headers.get('x-player'), 60), ip, allow });
+  if (pupil) return json(pupil.body, pupil.status);
+
   if (!user) return err('Алдымен аккаунтқа кіріңіз.', 401);
   const admin = user.role === 'admin';
+  const live = user.role === 'student' ? null : await liveTeacher({ db, method, path, body, q, user });
+  if (live) return json(live.body, live.status);
 
   // ---- account ----
   if (at('POST', 'profile')) {
@@ -127,7 +133,7 @@ export async function api(req, env, db) {
     if (at('DELETE', 'users')) {
       const id = cut(body.id, 60);
       if (id === user.id) return err('Өз аккаунтыңызды өшіруге болмайды.');
-      await db.batch([['sessions', 'user_id'], ['profiles', 'user_id'], ['attachments', 'owner'], ['materials', 'owner'], ['users', 'id']].map(([t, c]) => [`DELETE FROM ${t} WHERE ${c}=?`, id]));
+      await db.batch([...['live_answers', 'live_players'].map(t => [`DELETE FROM ${t} WHERE game IN (SELECT id FROM live WHERE owner=?)`, id]), ...[['live', 'owner'], ['sessions', 'user_id'], ['profiles', 'user_id'], ['attachments', 'owner'], ['materials', 'owner'], ['users', 'id']].map(([t, c]) => [`DELETE FROM ${t} WHERE ${c}=?`, id])]);
       return json({ ok: true });
     }
     if (at('POST', 'users') || at('PATCH', 'users')) {

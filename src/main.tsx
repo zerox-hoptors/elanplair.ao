@@ -11,6 +11,7 @@ import { Landing, Login } from './pages/Landing';
 import { Dashboard, LibraryPage } from './pages/Home';
 import { Editor, Studio } from './pages/Docs';
 import { Arena, GameEditor, SharedGame } from './pages/Games';
+import { Host, Join } from './pages/Live';
 import { Profile } from './pages/Profile';
 import { Chat, Photos } from './pages/Ai';
 
@@ -28,15 +29,17 @@ function Root() {
   useEffect(() => { reload() }, [reload]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4500); return () => clearTimeout(t) }, [msg]);
   useEffect(() => setOpen(false), [page, id]);
-  const open2 = ['', 'login', 'play', 'arena'].includes(page);
+  const open2 = ['', 'login', 'play', 'arena', 'join'].includes(page);
   useEffect(() => { if (user === null && !open2) go('login'); if (user && page === 'login') go('app') }, [user, page, open2]);
 
   let view;
   if (page === 'play') view = <SharedGame id={id} />;
+  else if (page === 'join') view = <Join key={id} code={id || ''} />;
   else if (page === 'arena') view = <Arena open />;
   else if (user === undefined) view = <Spin />;
   else if (!page) view = <Landing />;
   else if (!user) view = <Login />;
+  else if (page === 'live') view = <Host key={id} id={id} />;
   else {
     const body = page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
     const here = page === 'doc' ? 'studio' : page === 'game' ? 'games' : page || 'app';
