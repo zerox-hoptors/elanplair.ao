@@ -95,7 +95,7 @@ export function Host({ id }: { id: string }) {
   useAwake();
   usePoll(load, () => phase === 'reveal' ? g?.next ? Math.min(1600, Math.max(150, g.next - performance.now() + 60)) : 1600 : 1000, phase !== 'end', [phase, g?.at]);
   const url = g?.code ? `${location.origin}/#/join/${g.code}` : '';
-  useEffect(() => { if (url) QRCode.toDataURL(url, { width: 640, margin: 1, color: { dark: '#231015' } }).then(setQr) }, [url]);
+  useEffect(() => { if (url) QRCode.toDataURL(url, { width: 640, margin: 1, color: { dark: '#17233b' } }).then(setQr) }, [url]);
   // Pupils' reactions fly over the board once each.
   useEffect(() => {
     if (!g) return;

@@ -1,7 +1,7 @@
 // Animated lessons and song clips drawn on a canvas, played with sound and recorded to a video file in the browser.
 export type Scene = { title: string; say: string; show: string[]; icons: string[]; photo?: string; lines?: string[] };
 export type Reel = { title: string; scenes: Scene[]; pictures: (HTMLImageElement | null)[]; voices: (AudioBuffer | null)[]; song?: AudioBuffer | null; melody?: number[]; tempo?: number };
-const W = 1280, H = 720, PAL = [['#7d1430', '#ffc12e'], ['#0f4c8a', '#ffd25f'], ['#1f6b32', '#ffe08a'], ['#8a3d10', '#ffd98a'], ['#4b2a7b', '#ffc12e']], SHOW = '"Geologica Variable","Arial Black",sans-serif', TEXT = '"Onest Variable",Arial,sans-serif';
+const W = 1280, H = 720, PAL = [['#00707f', '#ffd23e'], ['#0f4c8a', '#ffe07a'], ['#1f6b32', '#ffe08a'], ['#8a3d10', '#ffd98a'], ['#4b2a7b', '#ffd23e']], SHOW = '"Rubik Variable","Arial Black",sans-serif', TEXT = '"Golos Text Variable",Arial,sans-serif';
 
 /** A plucked melody over a bass and a soft beat. */
 export async function tune(notes: number[], tempo: number, seconds: number, loud = 1) {
@@ -42,8 +42,8 @@ function teacher(x: CanvasRenderingContext2D, t: number, talk: boolean, accent: 
   const arm = talk ? -1.15 + Math.sin(t * 3.1) * .22 : -.25; x.save(); x.translate(-72, 62); x.rotate(-arm); x.strokeStyle = accent; x.lineWidth = 32; x.lineCap = 'round'; x.beginPath(); x.moveTo(0, 0); x.lineTo(-14, 74); x.stroke(); x.fillStyle = '#e9b48c'; x.beginPath(); x.arc(-17, 98, 17, 0, 7); x.fill(); x.restore();
   x.fillStyle = '#e9b48c'; x.fillRect(-15, -14, 30, 32); x.fillStyle = '#2a1a14'; x.beginPath(); x.ellipse(0, -66, 60, 66, 0, 0, 7); x.fill(); x.fillRect(-60, -66, 26, 74); x.fillRect(34, -66, 26, 74);
   x.fillStyle = '#f2c29c'; x.beginPath(); x.ellipse(0, -56, 47, 54, 0, 0, 7); x.fill(); x.fillStyle = '#2a1a14'; x.beginPath(); x.ellipse(0, -100, 48, 21, 0, Math.PI, 0); x.fill();
-  const blink = t % 3.7 < .13; x.fillStyle = '#231015'; for (const e of [-18, 18]) { x.beginPath(); x.ellipse(e, -58, 5, blink ? 1 : 6.5, 0, 0, 7); x.fill() }
-  x.strokeStyle = '#231015'; x.lineWidth = 3; for (const e of [-18, 18]) { x.beginPath(); x.arc(e, -66, 11, Math.PI * 1.2, Math.PI * 1.8); x.stroke() }
+  const blink = t % 3.7 < .13; x.fillStyle = '#17233b'; for (const e of [-18, 18]) { x.beginPath(); x.ellipse(e, -58, 5, blink ? 1 : 6.5, 0, 0, 7); x.fill() }
+  x.strokeStyle = '#17233b'; x.lineWidth = 3; for (const e of [-18, 18]) { x.beginPath(); x.arc(e, -66, 11, Math.PI * 1.2, Math.PI * 1.8); x.stroke() }
   x.fillStyle = '#a32a35'; x.beginPath(); const open = talk ? 3 + Math.abs(Math.sin(t * 11) * Math.sin(t * 4.3)) * 11 : 2; x.ellipse(0, -28, 13, open, 0, 0, 7); x.fill(); x.restore();
 }
 export function draw(x: CanvasRenderingContext2D, r: Reel, times: { t: number; d: number }[], time: number) {
@@ -65,7 +65,7 @@ export function draw(x: CanvasRenderingContext2D, r: Reel, times: { t: number; d
     let y = 196; s.show.forEach((l, k) => { const z = ease((t - d * (.12 + k * .24)) / .5); x.globalAlpha = z; x.fillStyle = gold; x.beginPath(); x.arc(710 + (1 - z) * 60, y - 10, 9, 0, 7); x.fill(); x.fillStyle = '#fff'; x.font = `650 32px ${TEXT}`; for (const w of wrap(x, l, 480)) { x.fillText(w, 736 + (1 - z) * 60, y); y += 42 } y += 16; x.globalAlpha = 1 });
     teacher(x, time, t > .3 && t < d - .9, gold);
     const c = chunks(s.say), sum = c.reduce((n, z) => n + z.length, 0); let p = 0, now = c[c.length - 1] || ''; for (const z of c) { p += z.length; if (t < (d - .9) * p / sum) { now = z; break } }
-    x.font = `600 31px ${TEXT}`; const w = Math.min(960, x.measureText(now).width + 48); x.fillStyle = '#231015d0'; x.beginPath(); x.roundRect(56, 594, w, 66, 14); x.fill(); x.fillStyle = '#fff'; x.fillText(now, 80, 638, 912);
+    x.font = `600 31px ${TEXT}`; const w = Math.min(960, x.measureText(now).width + 48); x.fillStyle = '#17233bd0'; x.beginPath(); x.roundRect(56, 594, w, 66, 14); x.fill(); x.fillStyle = '#fff'; x.fillText(now, 80, 638, 912);
   }
   x.fillStyle = '#ffffff33'; x.fillRect(0, H - 8, W, 8); x.fillStyle = gold; const last = times[times.length - 1]; x.fillRect(0, H - 8, W * Math.min(1, time / (last.t + last.d)), 8);
   if (t < .35 && i) { x.fillStyle = PAL[(i - 1) % PAL.length][0]; x.globalAlpha = 1 - t / .35; x.fillRect(0, 0, W, H); x.globalAlpha = 1 }

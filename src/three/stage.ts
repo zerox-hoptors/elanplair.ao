@@ -1,8 +1,8 @@
-// Shared 3D world: renderer, evening sky, steppe, mountains and yurts.
+// Shared 3D world: renderer, morning sky, steppe, mountains and yurts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export const COLORS = { madder: 0x7d1430, saffron: 0xffc12e, grass: 0xc9973a, far: 0x9c4a52 };
+export const COLORS = { madder: 0x00707f, saffron: 0xffd23e, grass: 0x8dbb4e, far: 0x5fa6b8 };
 export const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color, roughness: .85, ...o });
 export function mesh(g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0, shadow = true) {
   const r = new THREE.Mesh(g, m);
@@ -43,7 +43,7 @@ function sky() {
   c.width = 4; c.height = 512;
   const x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 512);
   // Horizon sits at the middle of the sphere.
-  for (const [t, col] of [[0, '#4c0b22'], [.22, '#7d1430'], [.36, '#b8323a'], [.43, '#e9704a'], [.475, '#fbb35c'], [.5, '#ffe0a0'], [1, '#ffe0a0']] as const) g.addColorStop(t, col);
+  for (const [t, col] of [[0, '#1d8fc4'], [.24, '#4fb8de'], [.38, '#8fd8ea'], [.46, '#cdf0f2'], [.5, '#fdf8e2'], [1, '#fdf8e2']] as const) g.addColorStop(t, col);
   x.fillStyle = g; x.fillRect(0, 0, 4, 512);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -79,16 +79,16 @@ export function createStage(canvas: HTMLCanvasElement, o: { fov?: number; lift?:
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.NoToneMapping;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(o.fov ?? 45, 1, .1, 900);
-  scene.fog = new THREE.Fog(0xf6b877, 45, 230);
+  scene.fog = new THREE.Fog(0xd6efe4, 55, 250);
   const back = new THREE.Group(); // follows the camera, so it never runs out
-  const sun = new THREE.Mesh(new THREE.CircleGeometry(20, 48), new THREE.MeshBasicMaterial({ color: 0xfff1c4, fog: false }));
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(20, 48), new THREE.MeshBasicMaterial({ color: 0xfff6d0, fog: false }));
   sun.position.set(70, 34, -360);
-  back.add(sky(), sun, ridge(-340, 74, 0xd9705a, 2), ridge(-300, 48, 0xb04a4d, 7), ridge(-250, 25, 0x8a2f41, 4));
+  back.add(sky(), sun, ridge(-340, 74, 0x9fd0dd, 2), ridge(-300, 48, 0x66aebb, 7), ridge(-250, 25, 0x4c9a72, 4));
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400).rotateX(-Math.PI / 2), mat(COLORS.grass, { roughness: 1 }));
   ground.receiveShadow = true;
   back.add(ground);
-  scene.add(back, new THREE.HemisphereLight(0xffe2c4, 0x8a4a30, 1.9));
-  const key = new THREE.DirectionalLight(0xffd9a0, 3);
+  scene.add(back, new THREE.HemisphereLight(0xf4fbff, 0x7f9a58, 2));
+  const key = new THREE.DirectionalLight(0xfff0d0, 2.7);
   key.castShadow = true;
   key.shadow.mapSize.set(1536, 1536);
   key.shadow.bias = -.0006;
@@ -98,7 +98,7 @@ export function createStage(canvas: HTMLCanvasElement, o: { fov?: number; lift?:
   // Grass tufts wrap around the camera along x.
   const tufts = new THREE.InstancedMesh(tuft(), mat(0xffffff, { roughness: 1 }), 1900);
   const seeds = Array.from({ length: tufts.count }, () => [Math.random() * 150, -75 + Math.random() * 100, .5 + Math.random() * .9, Math.random() * .5 - .25]);
-  const tint = [0xe0b04c, 0xb98330, 0xd79a3a, 0xa86a2a].map(c => new THREE.Color(c));
+  const tint = [0x6fa53a, 0x87b846, 0xa8cc58, 0x5b9440].map(c => new THREE.Color(c));
   seeds.forEach((_, i) => tufts.setColorAt(i, tint[i % 4]));
   tufts.frustumCulled = false;
   scene.add(tufts);
@@ -184,7 +184,7 @@ export function sign(text: string, color: string, size = 1) {
   const x = c.getContext('2d')!;
   x.fillStyle = color; x.beginPath(); x.arc(128, 128, 122, 0, 7); x.fill();
   x.lineWidth = 12; x.strokeStyle = '#fff'; x.stroke();
-  x.fillStyle = '#fff'; x.font = '800 150px "Geologica Variable",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 138);
+  x.fillStyle = '#fff'; x.font = '800 150px "Rubik Variable",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 138);
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false }));

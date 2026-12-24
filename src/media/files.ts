@@ -9,9 +9,9 @@ export async function sheetHtml(node: HTMLElement, title: string, wide = false) 
   copy.querySelectorAll('[data-no]').forEach(x => x.remove());
   await Promise.all([...copy.querySelectorAll('img')].map(async i => { const r = await fetch(i.src); if (r.ok) i.src = await data(await r.blob()); else i.remove() }));
   const esc = title.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
-  return `<!DOCTYPE html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc}</title><style>@page{size:A4 ${wide ? 'landscape' : 'portrait'};margin:${wide ? 0 : '10mm'}}*{box-sizing:border-box}body{margin:0;font:16px/1.5 "Onest Variable",Arial,sans-serif;color:#231015;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1,h2,h3,p,ul,ol,figure{margin:0}ul,ol{padding:0}${css}</style></head><body>${copy.outerHTML}</body></html>`;
+  return `<!DOCTYPE html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc}</title><style>@page{size:A4 ${wide ? 'landscape' : 'portrait'};margin:${wide ? 0 : '10mm'}}*{box-sizing:border-box}body{margin:0;font:16px/1.5 "Golos Text Variable",Arial,sans-serif;color:#231015;-webkit-print-color-adjust:exact;print-color-adjust:exact}h1,h2,h3,p,ul,ol,figure{margin:0}ul,ol{padding:0}${css}</style></head><body>${copy.outerHTML}</body></html>`;
 }
-const LOOK: Record<string, [string, string, string, string]> = { anar: ['7D1430', 'FFC12E', 'FFFFFF', '231015'], kok: ['0F4C8A', 'FFD25F', 'F2F8FF', '10243A'], orman: ['1F6B32', 'FFD25F', 'F3FAF2', '12301A'], kesh: ['1B1436', 'FFC12E', '1B1436', 'FFFFFF'] };
+const LOOK: Record<string, [string, string, string, string]> = { anar: ['00707F', 'FFD23E', 'FFFFFF', '17233B'], kok: ['0F4C8A', 'FFD25F', 'F2F8FF', '10243A'], orman: ['1F6B32', 'FFD25F', 'F3FAF2', '12301A'], kesh: ['1B1436', 'FFC12E', '1B1436', 'FFFFFF'] };
 export async function savePptxShow(d: Show) {
   const P = (await import('pptxgenjs')).default, deck = new P(), [main, gold, paper, ink] = LOOK[d.theme] || LOOK.anar, F = 'Arial'; deck.layout = 'LAYOUT_WIDE'; deck.title = d.title;
   for (const s of d.slides) {

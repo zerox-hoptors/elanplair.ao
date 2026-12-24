@@ -22,9 +22,9 @@ function build(p: Part) {
   return mesh;
 }
 function tag(text: string) {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!, font = '600 44px "Onest Variable",Arial,sans-serif'; x.font = font;
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, font = '600 44px "Golos Text Variable",Arial,sans-serif'; x.font = font;
   const w = Math.ceil(x.measureText(text).width) + 40; c.width = w; c.height = 72;
-  x.font = font; x.fillStyle = '#520a20'; x.beginPath(); x.roundRect(0, 0, w, 72, 16); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(text, 20, 38);
+  x.font = font; x.fillStyle = '#073b4c'; x.beginPath(); x.roundRect(0, 0, w, 72, 16); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(text, 20, 38);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false })); s.renderOrder = 9; s.userData.k = w / 72; return s;
 }

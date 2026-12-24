@@ -187,7 +187,7 @@ function ModelView({ d, kit, url }: { d: Model; kit: Kit; url: string }) {
 }
 function Send({ url, close, text }: { url: string; close: () => void; text: string }) {
   const [img, setImg] = useState(''), { toast } = useApp();
-  useEffect(() => { QRCode.toDataURL(url, { width: 480, margin: 2, color: { dark: '#231015' } }).then(setImg) }, [url]);
+  useEffect(() => { QRCode.toDataURL(url, { width: 480, margin: 2, color: { dark: '#17233b' } }).then(setImg) }, [url]);
   return <Modal title="Оқушыға жіберу" close={close}><p>{text}</p>{img && <img className="qr" src={img} alt="Сілтеменің QR коды" />}<div className="copy"><input readOnly value={url} aria-label="Сілтеме" onFocus={e => e.target.select()} /><button className="btn" onClick={() => navigator.clipboard.writeText(url).then(() => toast('Сілтеме көшірілді'), () => toast('Сілтемені қолмен белгілеп көшіріңіз.', true))}><Copy size={18} />Көшіру</button></div></Modal>;
 }
 /** Pages written by the AI run in a sandbox: no access to this site, its cookies or the network. */

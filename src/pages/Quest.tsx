@@ -90,7 +90,7 @@ export function QuestHost({ id }: { id: string }) {
   useAwake();
   usePoll(load, () => 1200, phase !== 'end', [phase]);
   const url = g?.code ? `${location.origin}/#/q/${g.code}` : '';
-  useEffect(() => { if (url) QRCode.toDataURL(url, { width: 640, margin: 1, color: { dark: '#231015' } }).then(setQr) }, [url]);
+  useEffect(() => { if (url) QRCode.toDataURL(url, { width: 640, margin: 1, color: { dark: '#17233b' } }).then(setQr) }, [url]);
   const step = async (action: string, x?: object) => {
     setBusy(true); const n = ++order.current;
     try { const d = await call<Board>('POST', 'quest-step', { id, action, ...x }, 10_000); if (n === order.current) put(d) } catch (e) { toast((e as Error).message, true); void load() }

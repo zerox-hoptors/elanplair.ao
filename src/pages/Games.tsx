@@ -136,6 +136,6 @@ export function GameEditor({ id }: { id: string }) {
 }
 function Share({ url, close }: { url: string; close: () => void }) {
   const [src, setSrc] = useState(''), { toast } = useApp();
-  useEffect(() => { QRCode.toDataURL(url, { width: 480, margin: 2, color: { dark: '#231015' } }).then(setSrc) }, [url]);
+  useEffect(() => { QRCode.toDataURL(url, { width: 480, margin: 2, color: { dark: '#17233b' } }).then(setSrc) }, [url]);
   return <Modal title="Оқушыға жіберу" close={close}><p>Оқушы аккаунтсыз кіреді. Сақталған соңғы нұсқасы ашылады.</p>{src && <img className="qr" src={src} alt="Ойын сілтемесінің QR коды" />}<div className="copy"><input readOnly value={url} aria-label="Сілтеме" onFocus={e => e.target.select()} /><button className="btn" onClick={() => navigator.clipboard.writeText(url).then(() => toast('Сілтеме көшірілді'), () => toast('Сілтемені қолмен белгілеп көшіріңіз.', true))}><Copy size={18} />Көшіру</button></div></Modal>;
 }

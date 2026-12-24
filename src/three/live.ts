@@ -5,11 +5,11 @@ import { createStage, mat, mesh, yurt } from './stage';
 
 const LOOKS = [[0x8a4522, 0x1f1210, 0xc8262f], [0xe9dcc6, 0xb99f80, 0x1466b8], [0x3a221a, 0x140c0a, 0x2c7d3f], [0xc58a45, 0xf0dcb4, 0xe08a00], [0x6e6a70, 0x2a2830, 0x6a3fa0]];
 export function plate(text: string, height: number) {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!, font = '700 60px "Onest Variable",Arial,sans-serif';
+  const c = document.createElement('canvas'), x = c.getContext('2d')!, font = '700 60px "Golos Text Variable",Arial,sans-serif';
   x.font = font;
   const s = text.length > 14 ? text.slice(0, 13) + '…' : text, w = Math.ceil(x.measureText(s).width) + 56;
   c.width = w; c.height = 96;
-  x.font = font; x.textBaseline = 'middle'; x.fillStyle = '#520a20'; x.beginPath(); x.roundRect(0, 0, w, 96, 28); x.fill();
+  x.font = font; x.textBaseline = 'middle'; x.fillStyle = '#073b4c'; x.beginPath(); x.roundRect(0, 0, w, 96, 28); x.fill();
   x.fillStyle = '#fff'; x.fillText(s, 28, 51);
   const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
   const p = new THREE.Sprite(new THREE.SpriteMaterial({ map, fog: false, depthTest: false }));
@@ -48,10 +48,10 @@ export function baigeScene(canvas: HTMLCanvasElement, riders: Rider[]) {
   return s.dispose;
 }
 export function podiumScene(canvas: HTMLCanvasElement, names: string[]) {
-  const s = createStage(canvas, { fov: 36 }), places = [[0, 1.9, 0xffc12e], [-3.7, 1.15, 0xd9dde2], [3.7, .7, 0xc9824a]];
+  const s = createStage(canvas, { fov: 36 }), places = [[0, 1.9, 0xffd23e], [-3.7, 1.15, 0xd9dde2], [3.7, .7, 0xc9824a]];
   const top = names.slice(0, 3).map((name, i) => {
     const [x, h, color] = places[i], [coat, mane, chapan] = LOOKS[[1, 0, 2][i]], horse = createHorse({ coat, mane, chapan }), n = plate(name, .74);
-    s.scene.add(mesh(new THREE.CylinderGeometry(1.6, 1.75, h, 40), mat(0x7d1430), x, h / 2), mesh(new THREE.CylinderGeometry(1.66, 1.66, .16, 40), mat(color, { roughness: .4 }), x, h));
+    s.scene.add(mesh(new THREE.CylinderGeometry(1.6, 1.75, h, 40), mat(0x00707f), x, h / 2), mesh(new THREE.CylinderGeometry(1.66, 1.66, .16, 40), mat(color, { roughness: .4 }), x, h));
     horse.root.rotation.y = -.75; n.position.set(x, h + 3.2, 0); s.scene.add(horse.root, n);
     return { horse, n, x, h: h + .08, at: [2.6, 1.4, .3][i] };
   });
@@ -59,7 +59,7 @@ export function podiumScene(canvas: HTMLCanvasElement, names: string[]) {
   s.clearGrass((x, z) => Math.abs(x) < 7 && Math.abs(z) < 3);
   const bits = new THREE.InstancedMesh(new THREE.PlaneGeometry(.16, .26), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false }), 260), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
   const seed = Array.from({ length: bits.count }, () => [Math.random() * 18 - 9, Math.random() * 10, Math.random() * 6 - 2, .8 + Math.random() * 1.2, Math.random() * 6]);
-  [0xffc12e, 0xc8262f, 0x1466b8, 0x2c7d3f, 0xffffff].map(c => new THREE.Color(c)).forEach((c, k, a) => { for (let i = k; i < bits.count; i += a.length) bits.setColorAt(i, c) });
+  [0xffd23e, 0xc8262f, 0x1466b8, 0x2c7d3f, 0xffffff].map(c => new THREE.Color(c)).forEach((c, k, a) => { for (let i = k; i < bits.count; i += a.length) bits.setColorAt(i, c) });
   bits.frustumCulled = false; s.scene.add(bits);
   const draw = (_: number, time: number) => {
     const t = s.still ? 9 : time;

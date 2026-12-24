@@ -194,7 +194,7 @@ export const bridgeScene: Make = (canvas, onPick) => {
   s.clearGrass((x, z) => Math.abs(x) < 60 && z > -400);
   const water = new THREE.Mesh(new THREE.PlaneGeometry(500, 500).rotateX(-Math.PI / 2), mat(0x1f7f9c, { roughness: .25 })); water.position.y = .02; water.receiveShadow = true; s.scene.add(water);
   const world = new THREE.Group(); s.scene.add(world);
-  const banks = [0, 1, 2].map(i => { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(6.6, 7.2, .7, 40).scale(1, 1, .32), mat(0xc9973a, { roughness: 1 }), 0, .2)); const y = yurt(.55); y.position.set(i % 2 ? 5 : -5, .5, -.4); g.add(y); world.add(g); return g });
+  const banks = [0, 1, 2].map(i => { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(6.6, 7.2, .7, 40).scale(1, 1, .32), mat(0x8dbb4e, { roughness: 1 }), 0, .2)); const y = yurt(.55); y.position.set(i % 2 ? 5 : -5, .5, -.4); g.add(y); world.add(g); return g });
   const pads = PICKS.map((c, i) => { const g = new THREE.Group(), l = sign(LETTERS[i], c, 1.15); l.position.y = 1.15; g.add(mesh(new THREE.CylinderGeometry(.95, 1.1, .45, 9), mat(0xb9aaa0, { roughness: 1 })), mesh(new THREE.TorusGeometry(.9, .07, 8, 30).rotateX(Math.PI / 2), mat(c), 0, .24), l); world.add(g); return { g, l } });
   const me = person(0x1466b8); world.add(me.g);
   const splash = burst(s, new THREE.SphereGeometry(.1, 8, 6), mat(0xd8f3ff), 26);

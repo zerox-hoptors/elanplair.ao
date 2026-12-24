@@ -2,11 +2,16 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { SUBJECTS } from './api';
 
-/** Band of «қошқар мүйіз» ornament. */
-export function Ornament({ color = 'var(--saffron)' }: { color?: string }) {
-  return <svg className="ornament" aria-hidden="true" height="34"><defs><pattern id={'orn' + color.replace(/\W/g, '')} width="68" height="34" patternUnits="userSpaceOnUse">
-    <g fill="none" stroke={color} strokeWidth="3.4" strokeLinecap="round"><path d="M34 33V15M34 17C34 5 18 3 17 12c0 6 8 7 8 1M34 17C34 5 50 3 51 12c0 6-8 7-8 1M0 33c0-9 6-12 12-12M68 33c0-9-6-12-12-12" /></g><path d="M0 1l5 6-5 6zM68 1l-5 6 5 6z" fill={color} /></pattern></defs><rect width="100%" height="34" fill={`url(#orn${color.replace(/\W/g, '')})`} /></svg>;
+const PATCH = ['#00707f', '#ffd23e', '#d13f28', '#8fd3e6', '#1f7a4c', '#fff7df', '#17233b'];
+/** «Құрақ көрпе»: a quilt of two-colour squares, the mark of the whole site. */
+export function Quilt({ cols, rows, className = '', size = 40 }: { cols: number; rows: number; className?: string; size?: number }) {
+  return <svg className={'quilt ' + className} viewBox={`0 0 ${cols * size} ${rows * size}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">{Array.from({ length: cols * rows }, (_, i) => {
+    const c = i % cols, r = Math.floor(i / cols), k = (c * 3 + r * 5 + (c * r) % 4) % 7, x = c * size, y = r * size, s = size + .4, flip = (c + r) % 2;
+    return <g key={i} transform={`translate(${x} ${y})`}><rect width={s} height={s} fill={PATCH[k]} /><path d={flip ? `M0 0H${s}V${s}z` : `M${s} 0V${s}H0z`} fill={PATCH[(k + 2 + (r % 3)) % 7]} /></g>;
+  })}</svg>;
 }
+/** A narrow strip of the quilt. */
+export const Ornament = () => <span className="ornament" aria-hidden="true" />;
 export const Logo = () => <span className="logo"><img src="/icon.svg" alt="" width="34" height="34" />Elainplair-ai</span>;
 export const Spin = ({ text = 'Жүктелуде…' }) => <p className="spin" role="status"><Loader2 className="turn" size={20} />{text}</p>;
 export const Note = ({ children, bad }: { children: ReactNode; bad?: boolean }) => <p className={'note' + (bad ? ' bad' : '')} role={bad ? 'alert' : undefined}>{children}</p>;

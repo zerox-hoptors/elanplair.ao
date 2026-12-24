@@ -1,5 +1,5 @@
-import '@fontsource-variable/onest';
-import '@fontsource-variable/geologica';
+import '@fontsource-variable/golos-text';
+import '@fontsource-variable/rubik';
 import './style.css';
 import './games.css';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';

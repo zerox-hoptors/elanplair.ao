@@ -5,7 +5,7 @@ import { useApp } from '../api';
 import { save } from '../export';
 import { Field, Note } from '../ui';
 
-const COLORS = [['#231015', 'Қара'], ['#7d1430', 'Қызыл'], ['#0f4c8a', 'Көк'], ['#1f6b32', 'Жасыл']];
+const COLORS = [['#17233b', 'Қара'], ['#00707f', 'Көгілдір'], ['#b3261e', 'Қызыл'], ['#0f4c8a', 'Көк'], ['#1f6b32', 'Жасыл']];
 /** Phones open a link only when it has https://, so a bare address like youtube.com gets one. */
 export const toLink = (s: string) => { const t = s.trim(); return /^[^\s/:@]+\.[^\s/:@.]{2,}(:\d+)?([/?#]\S*)?$/u.test(t) ? 'https://' + t : t };
 
@@ -18,7 +18,7 @@ export function QrPage() {
       const code = document.createElement('canvas');
       await QRCode.toCanvas(code, value, { width: 1000, margin: 3, color: { dark: color } });
       const c = document.createElement('canvas'), x = c.getContext('2d')!, title = name.trim();
-      let size = 64; const font = () => `700 ${size}px "Geologica Variable",Arial,sans-serif`;
+      let size = 64; const font = () => `700 ${size}px "Rubik Variable",Arial,sans-serif`;
       if (title) { x.font = font(); size = Math.max(22, Math.min(64, Math.floor(64 * 900 / x.measureText(title).width))) }
       c.width = code.width; c.height = code.height + (title ? 110 : 0);
       x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(code, 0, 0);

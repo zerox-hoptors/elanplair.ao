@@ -82,7 +82,7 @@ export const eagleScene: Make = (canvas, onPick) => {
     g.add(l); g.position.set(lane(i, gap), 0, START); s.scene.add(g);
     return g;
   });
-  const hills = Array.from({ length: 16 }, (_, i) => { const y = i % 4 === 0 ? yurt(1.5) : mesh(new THREE.SphereGeometry(6 + i % 5 * 2, 18, 10).scale(1.6, .45, 1), mat([0xc98f35, 0xb57a2c, 0xd9a548][i % 3], { roughness: 1 })); y.position.set((i % 2 ? 1 : -1) * (15 + i * 5 % 32), -9, -i * 13); s.scene.add(y); return y });
+  const hills = Array.from({ length: 16 }, (_, i) => { const y = i % 4 === 0 ? yurt(1.5) : mesh(new THREE.SphereGeometry(6 + i % 5 * 2, 18, 10).scale(1.6, .45, 1), mat([0x7fb14a, 0x6a9f42, 0x9cc65a][i % 3], { roughness: 1 })); y.position.set((i % 2 ? 1 : -1) * (15 + i * 5 % 32), -9, -i * 13); s.scene.add(y); return y });
   let x = 0, want = 0, active = false, chosen = -1, spin = 0, dash = 0;
   const point = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); want = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width * 2 - 1) * 1.15)) * gap * 1.6; dash = 0 };
   canvas.addEventListener('pointermove', point); canvas.addEventListener('pointerdown', point);
