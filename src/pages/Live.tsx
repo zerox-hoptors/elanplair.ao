@@ -8,22 +8,22 @@ import { beep, sound, store } from '../games/list';
 import { kui } from '../games/kui';
 import { Field, Logo, Modal, Note, Spin } from '../ui';
 
-const TEAMS = ['Бүркіт', 'Барыс', 'Тұлпар', 'Көкжал'], AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], EMOTES = ['👏', '🔥', '😂', '😮', '💪', '❤️'], ABCD = 'ABCD';
+export const TEAMS = ['Бүркіт', 'Барыс', 'Тұлпар', 'Көкжал', 'Сұңқар', 'Арыстан', 'Арқар', 'Жолбарыс'], AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], EMOTES = ['👏', '🔥', '😂', '😮', '💪', '❤️'], ABCD = 'ABCD';
 type Phase = 'lobby' | 'question' | 'reveal' | 'end';
 type P = { id: string; name: string; avatar: string; team: number; score: number; streak: number; right: number; gain: number; here: boolean; emote: string; emote_at: number };
 type Game = { id: string; code: string; title: string; subject: string; phase: Phase; at: number; total: number; seconds: number; teams: number; created: number; players: P[]; gold: boolean; q: string; options: string[]; answered: string[]; opensIn: number; closesIn: number; limit: number; answer: number; why: string; counts: number[]; nextIn: number | null; stats: { q: string; answer: string; why: string; all: number; right: number }[] };
 type Me = { phase: Phase; at: number; total: number; title: string; name: string; avatar: string; team: number; score: number; streak: number; right: number; gold: boolean; q: string; options: string[]; choice: number | null; opensIn: number; closesIn: number; limit: number; hidden: number[]; answer: number; why: string; gain: number; x2: boolean; fifty: boolean; place: number; players: number; nextIn: number | null };
 /** Turns «in N ms» from the server into this device's clock, so a wrong phone clock does not matter. */
 const stamp = <T extends { opensIn: number; closesIn: number; nextIn: number | null }>(d: T) => { const t = performance.now(); return { ...d, next: typeof d.nextIn === 'number' ? t + d.nextIn : 0, opens: t + (d.opensIn || 0), closes: t + (d.closesIn || 0) } };
-function useNow(on: boolean, every = 100) {
+export function useNow(on: boolean, every = 100) {
   const [now, set] = useState(() => performance.now());
   useEffect(() => { if (!on) return; set(performance.now()); const t = setInterval(() => set(performance.now()), every); return () => clearInterval(t) }, [on, every]);
   return now;
 }
 /** A request that hangs on weak Wi-Fi is dropped, so the next one can go through. */
-const LIMIT = 7000;
+export const LIMIT = 7000;
 /** Keeps asking for news: `delay` says when, and coming back to the page or to the network asks at once. */
-function usePoll(load: () => Promise<void>, delay: () => number, on: boolean, keys: unknown[]) {
+export function usePoll(load: () => Promise<void>, delay: () => number, on: boolean, keys: unknown[]) {
   const when = useRef(delay); when.current = delay;
   useEffect(() => {
     if (!on) return;
@@ -36,7 +36,7 @@ function usePoll(load: () => Promise<void>, delay: () => number, on: boolean, ke
   }, [load, on, ...keys]);
 }
 /** The screen stays lit during the game. */
-function useAwake() {
+export function useAwake() {
   useEffect(() => {
     let lock: WakeLockSentinel | null = null, live = true;
     const ask = () => { if (!document.hidden) navigator.wakeLock?.request('screen').then(l => { if (live) lock = l; else void l.release() }, () => {}) };
@@ -152,23 +152,31 @@ function Final({ g }: { g: Game }) {
         <section><h2>Қайталау керек сұрақтар</h2>{hard.length ? <ol className="lhard">{hard.map((x, i) => { const k = Math.round(100 * x.right / x.all); return <li key={i}><p>{x.q}</p><span className="lbar"><i style={{ width: k + '%' }} /></span><small>{k}% дұрыс жауап берді. Жауабы: <b>{x.answer}</b></small></li> })}</ol> : <p>Жауап берілмеді.</p>}</section></div></div></div>;
 }
 async function saveXlsx(g: Game) {
+  const team = g.teams > 0;
+  await saveTables(g.title, [
+    ['Оқушылар', [8, 28, 14, 14, 12, 14], [['Орны', 'Аты', 'Дұрыс жауап', 'Сұрақ саны', 'Ұпайы', ...(team ? ['Тобы'] : [])], ...g.players.map((p, i) => [i + 1, p.name, p.right, g.stats.length, p.score, ...(team ? [TEAMS[p.team] || ''] : [])])]],
+    ['Сұрақтар', [70, 34, 16, 10, 10], [['Сұрақ', 'Дұрыс жауабы', 'Жауап бергені', 'Дұрысы', 'Пайызы'], ...g.stats.map(x => [x.q, x.answer, x.all, x.right, Math.round(100 * x.right / x.all)])]],
+  ]);
+}
+type Row = (string | number)[];
+/** An Excel file made of [sheet name, column widths, rows]. */
+export async function saveTables(title: string, tables: [string, number[], Row[]][]) {
   const { default: Zip } = await import('jszip');
   const esc = (s: unknown) => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const cell = (v: string | number) => typeof v === 'number' ? `<c><v>${v}</v></c>` : `<c t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
   const sheet = (rows: (string | number)[][], cols: number[]) => `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${cols.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map(r => `<row>${r.map(cell).join('')}</row>`).join('')}</sheetData></worksheet>`;
-  const team = g.teams > 0, z = new Zip(), names = ['Оқушылар', 'Сұрақтар'];
+  const z = new Zip(), names = tables.map(t => t[0]);
   z.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`);
   z.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
   z.file('xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`);
   z.file('xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`);
-  z.file('xl/worksheets/sheet1.xml', sheet([['Орны', 'Аты', 'Дұрыс жауап', 'Сұрақ саны', 'Ұпайы', ...(team ? ['Тобы'] : [])], ...g.players.map((p, i) => [i + 1, p.name, p.right, g.stats.length, p.score, ...(team ? [TEAMS[p.team] || ''] : [])])], [8, 28, 14, 14, 12, 14]));
-  z.file('xl/worksheets/sheet2.xml', sheet([['Сұрақ', 'Дұрыс жауабы', 'Жауап бергені', 'Дұрысы', 'Пайызы'], ...g.stats.map(x => [x.q, x.answer, x.all, x.right, Math.round(100 * x.right / x.all)])], [70, 34, 16, 10, 10]));
-  save(await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${g.title.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)} нәтиже.xlsx`);
+  tables.forEach(([, cols, rows], i) => z.file(`xl/worksheets/sheet${i + 1}.xml`, sheet(rows, cols)));
+  save(await z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${title.replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)} нәтиже.xlsx`);
 }
 
 // ---------- The pupil's phone ----------
-class Gone extends Error {}
-async function pupil<T>(method: string, path: string, token: string, body?: unknown): Promise<T> {
+export class Gone extends Error {}
+export async function pupil<T>(method: string, path: string, token: string, body?: unknown): Promise<T> {
   const r = await fetch('/api/' + path, { method, headers: { 'x-player': token, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(LIMIT) }), d = await r.json().catch(() => null);
   if (r.status === 404) throw new Gone(d?.error || 'Жарыс табылмады.');
   if (!r.ok || !d) throw Error(d?.error || 'Сервер жауап бермеді.');
@@ -185,7 +193,10 @@ function JoinForm({ code: given, note, joined }: { code: string; note: string; j
   const [code, setCode] = useState(given.replace(/\D/g, '').slice(0, 6)), [name, setName] = useState(''), [avatar, setAvatar] = useState(() => AVATARS[Math.floor(Math.random() * AVATARS.length)]), [ready, setReady] = useState(false), [error, setError] = useState(note), [busy, setBusy] = useState(false);
   const send = async (e?: FormEvent) => {
     e?.preventDefault(); setBusy(true); setError('');
-    try { if (ready) { const r = await call<{ token: string }>('POST', 'live-join', { code, name, avatar }); joined({ code, token: r.token }) } else { await call('POST', 'live-join', { code, check: true }); setReady(true) } } catch (x) { setError((x as Error).message) }
+    try { if (ready) { const r = await call<{ token: string }>('POST', 'live-join', { code, name, avatar }); joined({ code, token: r.token }) } else { 
+      // One place for both kinds of codes: a quest has its own page.
+      try { await call('POST', 'live-join', { code, check: true }) } catch (x) { try { await call('POST', 'quest-join', { code, check: true }) } catch { throw x } go('q/' + code); return }
+      setReady(true) } } catch (x) { setError((x as Error).message) }
     setBusy(false);
   };
   useEffect(() => { if (code.length === 6 && !note) void send() }, []);

@@ -1,6 +1,7 @@
 import { aiReady, chat, generateMaterial, generateImage, AIError } from './ai.js';
 import { isTool, make, song, speech } from './media.js';
 import { livePupil, liveTeacher } from './live.js';
+import { questPupil, questTeacher } from './quest.js';
 
 const COOKIE = 'elainplair_session', WEEK = 604_800_000, GAME = 'Ойын жинағы';
 // Pupils may open these by link; everything they need is inside the material itself.
@@ -95,12 +96,12 @@ export async function api(req, env, db) {
     return g && OPEN.includes(g.kind) ? json({ game: g }) : err('Ойын табылмады.', 404);
   }
 
-  const pupil = await livePupil({ db, method, path, body, token: cut(req.headers.get('x-player'), 60), ip, allow });
+  const visit = { db, method, path, body, token: cut(req.headers.get('x-player'), 60), ip, allow }, pupil = await livePupil(visit) || await questPupil(visit);
   if (pupil) return json(pupil.body, pupil.status);
 
   if (!user) return err('Алдымен аккаунтқа кіріңіз.', 401);
   const admin = user.role === 'admin';
-  const live = user.role === 'student' ? null : await liveTeacher({ db, method, path, body, q, user });
+  const live = user.role === 'student' ? null : await liveTeacher({ db, method, path, body, q, user }) || await questTeacher({ db, method, path, body, q, user });
   if (live) return json(live.body, live.status);
 
   // ---- account ----

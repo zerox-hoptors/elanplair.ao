@@ -1,11 +1,11 @@
 // Live quiz: the teacher leads on the board, pupils answer from their phones with a code.
 export const LIVE_MAX = 40;
 const DAY = 86_400_000, READ = 3500, GRACE = 1500, SECONDS = [10, 20, 30, 60];
-const AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], EMOTES = ['👏', '🔥', '😂', '😮', '💪', '❤️'];
-const cut = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+export const AVATARS = ['🐎', '🦅', '🐆', '🐺', '🦊', '🐫', '🐑', '🦉', '🐢', '🐬', '🦁', '🐻'], EMOTES = ['👏', '🔥', '😂', '😮', '💪', '❤️'];
+export const cut = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const isGold = (at, total) => total >= 3 && at === total - 1;
-const fail = (error, status = 400) => ({ status, body: { error } }), ok = body => ({ status: 200, body });
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+export const fail = (error, status = 400) => ({ status, body: { error } }), ok = body => ({ status: 200, body });
+export function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
 
 export function points({ right, ms, limit, x2, gold, streak }) {
   if (!right) return 0;

@@ -22,6 +22,7 @@ import { QrPage } from './pages/Qr';
 import { Profile } from './pages/Profile';
 import { Chat, Photos } from './pages/Ai';
 
+const Quest = lazy(() => import('./pages/Quest').then(m => ({ default: m.QuestHost }))), QuestJoin = lazy(() => import('./pages/Quest').then(m => ({ default: m.QuestJoin })));
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin }))), Tools = lazy(() => import('./pages/Tools').then(m => ({ default: m.Tools })));
 const NAV = [['app', 'Басты бет', Home], ['ai', 'ЖИ құралдар', Sparkles], ['studio', 'Құжат құрау', FileText], ['games', 'Ойындар', Gamepad2], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image], ['chat', 'ЖИ көмекші', Bot], ['qr', 'QR код жасау', QrCode], ['tools', 'Сынып құралдары', TimerReset], ['profile', 'Профиль', UserRound]] as const;
 
@@ -36,16 +37,18 @@ function Root() {
   useEffect(() => { reload() }, [reload]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4500); return () => clearTimeout(t) }, [msg]);
   useEffect(() => setOpen(false), [page, id]);
-  const open2 = ['', 'login', 'play', 'arena', 'join'].includes(page);
+  const open2 = ['', 'login', 'play', 'arena', 'join', 'q'].includes(page);
   useEffect(() => { if (user === null && !open2) go('login'); if (user && page === 'login') go('app') }, [user, page, open2]);
 
   let view;
   if (page === 'play') view = <Shared key={id} id={id} />;
   else if (page === 'join') view = <Join key={id} code={id || ''} />;
+  else if (page === 'q') view = <Suspense fallback={<Spin />}><QuestJoin key={id} code={id || ''} /></Suspense>;
   else if (page === 'arena') view = <Arena open />;
   else if (user === undefined) view = <Spin />;
   else if (!page) view = <Landing />;
   else if (!user) view = <Login />;
+  else if (page === 'quest') view = <Suspense fallback={<Spin />}><Quest key={id} id={id} /></Suspense>;
   else if (page === 'live') view = <Host key={id} id={id} />;
   else {
     const body = page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'ai' ? <AiTools /> : page === 'make' ? <Make tool={id as Tool} id={sub} /> : page === 'year' ? <Year /> : page === 'pack' ? <Pack /> : page === 'open' ? <OpenLesson /> : page === 'summary' ? <Summary /> : page === 'qr' ? <QrPage /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;

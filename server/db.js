@@ -15,6 +15,13 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS live_players (id TEXT PRIMARY KEY, game TEXT NOT NULL REFERENCES live(id) ON DELETE CASCADE, name TEXT NOT NULL, avatar TEXT NOT NULL, team INTEGER NOT NULL, score INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, right INTEGER NOT NULL DEFAULT 0, gain INTEGER NOT NULL DEFAULT 0, fifty INTEGER NOT NULL DEFAULT -1, emote TEXT NOT NULL DEFAULT '', emote_at INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL, joined INTEGER NOT NULL)",
   'CREATE INDEX IF NOT EXISTS live_players_idx ON live_players(game)',
   'CREATE TABLE IF NOT EXISTS live_answers (game TEXT NOT NULL REFERENCES live(id) ON DELETE CASCADE, at INTEGER NOT NULL, player TEXT NOT NULL, choice INTEGER NOT NULL, ms INTEGER NOT NULL, x2 INTEGER NOT NULL, PRIMARY KEY(game, at, player))',
+  'CREATE TABLE IF NOT EXISTS quest (id TEXT PRIMARY KEY, code TEXT NOT NULL, owner TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, title TEXT NOT NULL, subject TEXT NOT NULL, content TEXT NOT NULL, rooms INTEGER NOT NULL, teams INTEGER NOT NULL, minutes INTEGER NOT NULL, phase TEXT NOT NULL, began INTEGER NOT NULL DEFAULT 0, ends INTEGER NOT NULL, created INTEGER NOT NULL)',
+  "CREATE UNIQUE INDEX IF NOT EXISTS quest_code_idx ON quest(code) WHERE code<>''",
+  'CREATE INDEX IF NOT EXISTS quest_owner_idx ON quest(owner)',
+  'CREATE TABLE IF NOT EXISTS quest_teams (game TEXT NOT NULL REFERENCES quest(id) ON DELETE CASCADE, team INTEGER NOT NULL, room INTEGER NOT NULL DEFAULT 0, extra INTEGER NOT NULL DEFAULT 0, keys INTEGER NOT NULL DEFAULT 0, freezes INTEGER NOT NULL DEFAULT 0, frozen INTEGER NOT NULL DEFAULT 0, lock INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(game, team))',
+  'CREATE TABLE IF NOT EXISTS quest_players (id TEXT PRIMARY KEY, game TEXT NOT NULL REFERENCES quest(id) ON DELETE CASCADE, name TEXT NOT NULL, avatar TEXT NOT NULL, team INTEGER NOT NULL, seen INTEGER NOT NULL, joined INTEGER NOT NULL, correct INTEGER NOT NULL DEFAULT 0, wrong INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0, froze INTEGER NOT NULL DEFAULT 0)',
+  'CREATE INDEX IF NOT EXISTS quest_players_idx ON quest_players(game, team)',
+  "CREATE TABLE IF NOT EXISTS quest_tasks (game TEXT NOT NULL REFERENCES quest(id) ON DELETE CASCADE, team INTEGER NOT NULL, task INTEGER NOT NULL, wrong INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, wait INTEGER NOT NULL DEFAULT 0, help INTEGER NOT NULL DEFAULT 0, who TEXT NOT NULL DEFAULT '', how TEXT NOT NULL DEFAULT '', done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(game, team, task))",
   'CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id)',
   'CREATE INDEX IF NOT EXISTS materials_owner_idx ON materials(owner)',
   'CREATE INDEX IF NOT EXISTS attachments_owner_idx ON attachments(owner)',
@@ -25,7 +32,7 @@ export async function openDb(url, authToken) {
   // A whole class asks at once; the default of 20 parallel queries made pupils queue.
   const client = createClient({ url, authToken, concurrency: 100 });
   // Every new server instance starts here, so a ready database costs one short question.
-  try { await client.execute('SELECT auto,next FROM live LIMIT 0') } catch {
+  try { await client.execute('SELECT auto,next,(SELECT done FROM quest_tasks LIMIT 1) FROM live LIMIT 0') } catch {
     await client.batch(SCHEMA, 'write');
     // Databases made before these columns existed.
     for (const c of ['auto', 'next']) try { await client.execute(`ALTER TABLE live ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`) } catch (e) { if (!/duplicate column/i.test(e?.message || '')) throw e }

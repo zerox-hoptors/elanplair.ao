@@ -4,7 +4,7 @@ import { createHorse } from './animals';
 import { createStage, mat, mesh, yurt } from './stage';
 
 const LOOKS = [[0x8a4522, 0x1f1210, 0xc8262f], [0xe9dcc6, 0xb99f80, 0x1466b8], [0x3a221a, 0x140c0a, 0x2c7d3f], [0xc58a45, 0xf0dcb4, 0xe08a00], [0x6e6a70, 0x2a2830, 0x6a3fa0]];
-function plate(text: string, height: number) {
+export function plate(text: string, height: number) {
   const c = document.createElement('canvas'), x = c.getContext('2d')!, font = '700 60px "Onest Variable",Arial,sans-serif';
   x.font = font;
   const s = text.length > 14 ? text.slice(0, 13) + '…' : text, w = Math.ceil(x.measureText(s).width) + 56;
