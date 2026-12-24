@@ -1,0 +1,21 @@
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Loader2, X } from 'lucide-react';
+import { SUBJECTS } from './api';
+
+/** Band of «қошқар мүйіз» ornament. */
+export function Ornament({ color = 'var(--saffron)' }: { color?: string }) {
+  return <svg className="ornament" aria-hidden="true" height="34"><defs><pattern id={'orn' + color.replace(/\W/g, '')} width="68" height="34" patternUnits="userSpaceOnUse">
+    <g fill="none" stroke={color} strokeWidth="3.4" strokeLinecap="round"><path d="M34 33V15M34 17C34 5 18 3 17 12c0 6 8 7 8 1M34 17C34 5 50 3 51 12c0 6-8 7-8 1M0 33c0-9 6-12 12-12M68 33c0-9-6-12-12-12" /></g><path d="M0 1l5 6-5 6zM68 1l-5 6 5 6z" fill={color} /></pattern></defs><rect width="100%" height="34" fill={`url(#orn${color.replace(/\W/g, '')})`} /></svg>;
+}
+export const Logo = () => <span className="logo"><img src="/icon.svg" alt="" width="34" height="34" />Elainplair-ai</span>;
+export const Spin = ({ text = 'Жүктелуде…' }) => <p className="spin" role="status"><Loader2 className="turn" size={20} />{text}</p>;
+export const Note = ({ children, bad }: { children: ReactNode; bad?: boolean }) => <p className={'note' + (bad ? ' bad' : '')} role={bad ? 'alert' : undefined}>{children}</p>;
+export const Avatar = ({ name, photo, size = 40 }: { name: string; photo?: string; size?: number }) => photo ? <img className="avatar" src={photo} alt="" width={size} height={size} /> : <span className="avatar" style={{ width: size, height: size, fontSize: size * .4 }} aria-hidden="true">{name.trim()[0]?.toUpperCase() || '?'}</span>;
+export const Field = ({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) => <label className="field"><span>{label}</span>{children}{hint && <small>{hint}</small>}</label>;
+export const Subjects = ({ value, set, all }: { value: string; set: (s: string) => void; all?: string }) => <select value={value} onChange={e => set(e.target.value)}>{all !== undefined && <option value="">{all}</option>}{SUBJECTS.map(s => <option key={s}>{s}</option>)}</select>;
+export const Grades = ({ value, set }: { value: number; set: (n: number) => void }) => <select value={value} onChange={e => set(+e.target.value)}>{Array.from({ length: 11 }, (_, i) => <option key={i} value={i + 1}>{i + 1}-сынып</option>)}</select>;
+export function Modal({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => { ref.current?.showModal() }, []);
+  return <dialog ref={ref} onClose={close} onMouseDown={e => { if (e.target === ref.current) ref.current?.close() }}><div className="modal"><header><h2>{title}</h2><button className="icon" aria-label="Жабу" onClick={() => ref.current?.close()}><X size={20} /></button></header>{children}</div></dialog>;
+}
