@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { call, SUBJECTS, useApp } from '../api';
-import { MODES } from '../games/list';
+import { ART3D, COUNT3D, MODES } from '../games/list';
 import { Field, Logo, Note, Ornament, Subjects } from '../ui';
 
 function Hero() {
@@ -17,13 +17,14 @@ export function Landing() {
       <dl><div><dt>ҚМЖ</dt><dd>2020 жылғы 6 сәуірдегі №130 бұйрық нысаны: паспорт бөлігі және бес бағанды сабақ барысы.</dd></div><div><dt>БЖБ, ТЖБ</dt><dd>№125 бұйрық: критерий, дескриптор, балл қою кестесі, жауап кілті. БЖБ 7–20 балл, ТЖБ 25 не 30 балл.</dd></div><div><dt>Аралық бағалау</dt><dd>2026 жылғы 1 қыркүйектен 2–4-сыныптарда БЖБ мен ТЖБ орнына өтеді, оған бөлек үлгі бар.</dd></div></dl></div>
       <figure className="sheet"><p>Қысқа мерзімді (сабақ) жоспар</p><table><tbody><tr><th>Бөлім</th><td>Жылулық құбылыстар</td></tr><tr><th>Сынып</th><td>8</td></tr><tr><th>Сабақтың тақырыбы</th><td>Жылу мөлшері. Меншікті жылу сыйымдылық</td></tr><tr><th>Сабақтың мақсаты</th><td>Q = cm(t₂ − t₁) формуласын есеп шығаруда қолданады</td></tr></tbody></table>
         <div className="scroll"><table className="five"><thead><tr><th>Кезеңі / уақыт</th><th>Педагогтің әрекеті</th><th>Оқушының әрекеті</th><th>Бағалау</th><th>Ресурстар</th></tr></thead><tbody><tr><td>Сабақтың ортасы<br />10 мин</td><td>Есеп береді: 2 кг суды 20 °C-тан 70 °C-қа дейін қыздыруға қанша жылу қажет? c = 4200 Дж/(кг·°C)</td><td>Q = 4200 · 2 · 50 = 420 000 Дж = 420 кДж</td><td>Формуланы жазады — 1 балл<br />Есептейді — 1 балл</td><td>Меншікті жылу сыйымдылық кестесі</td></tr></tbody></table></div><figcaption>Үлгі үзіндісі. Дайын құжат Word-қа жүктеледі не басып шығарылады.</figcaption></figure></section>
-    <section id="play" className="play"><div className="band"><h2>Он бір ойын, төртеуі 3D</h2><p>Ойындар аккаунтсыз да ашылады: әр пәннің дайын сұрақтары бар. Аккаунтпен өз сұрақтарыңызды қосып, сілтемесін оқушыға жібересіз.</p>
-      <div className="shots">{MODES.filter(m => m.is3d).map(m => <a key={m.id} href={`#/arena/${m.id}`}><img src={`/games/${m.id}.webp`} alt="" loading="lazy" width="800" height="500" /><b>{m.name}</b><span>{m.text}</span></a>)}</div>
-      <ul className="flat">{MODES.filter(m => !m.is3d).map(m => <li key={m.id}><a href={`#/arena/${m.id}`}><b>{m.name}</b><span>{m.text}</span></a></li>)}</ul></div><Ornament /></section>
+    <section id="play" className="play"><div className="band"><h2>{MODES.length} ойын, {COUNT3D}-і 3D</h2><p>Тақырыпты жазсаңыз, ЖИ сұрақтарын құрастырып береді. Дайын ойынды сілтемемен жібересіз не интернетсіз ашылатын HTML файл қылып жүктейсіз. Әр пәннің дайын сұрақтары аккаунтсыз да ашық.</p>
+      <div className="shots">{SHOW.map(m => <a key={m.id} href={`#/arena/${m.id}`}><img src={ART3D[m.id]} alt="" loading="lazy" width="800" height="500" /><b>{m.name}</b><span>{m.text}</span></a>)}</div>
+      <ul className="flat">{MODES.filter(m => !SHOW.includes(m)).map(m => <li key={m.id}><a href={`#/arena/${m.id}`}><b>{m.name}</b><span>{m.text}</span></a></li>)}</ul></div><Ornament /></section>
     <section className="band subjects"><h2>16 пән</h2><ul>{SUBJECTS.map(s => <li key={s}><a href={`#/arena//${encodeURIComponent(s)}`}>{s}</a></li>)}</ul></section>
     <section id="apply" className="apply"><div className="band"><div><h2>Аккаунт ашуға өтініш</h2><p>Тіркелуді тек әкімші жасайды. Өтінішіңізді қарап болған соң, логин мен құпиясөзді телефоныңызға не поштаңызға жібереді.</p></div><Apply /></div></section>
     <footer><Ornament /><div className="band"><Logo /><p>ЖИ дайындаған құжатты сабаққа қолданар алдында тексеріп шығыңыз.</p><a href="#/login">Кіру</a></div></footer></div>;
 }
+const SHOW = ['race', 'eagle', 'penalty', 'space', 'bridge', 'archery'].map(id => MODES.find(m => m.id === id)!);
 function jump(e: React.MouseEvent<HTMLAnchorElement>) { e.preventDefault(); document.getElementById(e.currentTarget.getAttribute('href')!.slice(1))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
 
 function Apply() {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { shuffle, type Question } from '../bank';
 import { archeryScene, asykScene, eagleScene, LETTERS, raceScene, TRACK, type Arcade } from '../three/games';
+import { balloonScene, basketScene, bridgeScene, chestScene, penaltyScene, spaceScene, towerScene } from '../three/more';
 import type { GameProps } from './flat';
 import { beep } from './list';
 
@@ -14,14 +15,17 @@ const Options = ({ q, picked, choose }: { q: Question; picked: number | null; ch
 const HINT: Record<string, string> = {
   eagle: 'Тінтуірмен не саусақпен бағыттаңыз. 1–4 пернесі керекті шеңберге бірден апарады.',
   asyk: 'Асықты көздеп, жіберіңіз. 1–4 пернесі де атады.',
-  archery: 'Жамбыны көздеп, басыңыз. 1–4 пернесі де атады.' };
+  archery: 'Жамбыны көздеп, басыңыз. 1–4 пернесі де атады.',
+  penalty: 'Доп баратын бұрышты түртіңіз не жауапты басыңыз.', basket: 'Себетті түртіңіз не жауапты басыңыз.', space: 'Астероидты түртіңіз не жауапты басыңыз.',
+  balloon: 'Дұрыс шарды түртіңіз не жауапты басыңыз.', bridge: 'Секіретін тасты түртіңіз не жауапты басыңыз.', chest: 'Сандықты түртіңіз не жауапты басыңыз.', tower: 'Кірпішті түртіңіз не жауапты басыңыз.' };
+const SCENES = { eagle: eagleScene, asyk: asykScene, archery: archeryScene, penalty: penaltyScene, basket: basketScene, space: spaceScene, balloon: balloonScene, bridge: bridgeScene, chest: chestScene, tower: towerScene };
 export function ArcadeGame({ set, done, id }: GameProps & { id: string }) {
   const list = useMemo(() => shuffle(set.questions).slice(0, 12), [set]), canvas = useRef<HTMLCanvasElement>(null), scene = useRef<Arcade>(undefined);
   const [n, setN] = useState(0), [picked, setPicked] = useState<number | null>(null), [bad, setBad] = useState(false), hits = useRef(0), q = list[n];
   const pickRef = useRef<(i: number) => void>(() => {});
   pickRef.current = i => { if (picked !== null) return; setPicked(i); const ok = i === q.answer; if (ok) hits.current++; beep(ok ? 'good' : 'bad'); scene.current?.result(i, q.answer) };
   useEffect(() => {
-    try { scene.current = { eagle: eagleScene, asyk: asykScene, archery: archeryScene }[id]!(canvas.current!, i => pickRef.current(i)) } catch (e) { console.error(e); setBad(true); return }
+    try { scene.current = SCENES[id as keyof typeof SCENES](canvas.current!, i => pickRef.current(i)) } catch (e) { console.error(e); setBad(true); return }
     return () => scene.current?.dispose();
   }, [id]);
   useEffect(() => { scene.current?.next() }, [n]);

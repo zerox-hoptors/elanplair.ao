@@ -1,3 +1,4 @@
+import { ART3D, MODES } from '../games/list';
 import { useMemo, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { call, date, GAME, useApp, useLoad, type Material } from '../api';
@@ -13,7 +14,7 @@ export function Dashboard() {
   const remove = async (m: Material) => { if (!confirm(`«${m.title}» өшірілсін бе? Қайтару мүмкін емес.`)) return; try { await call('DELETE', 'materials', { id: m.id }); toast('Материал өшірілді'); reload() } catch (e) { toast((e as Error).message, true) } };
   return <><h1>Қайырлы күн, {user!.name}!</h1>
     {!status.ai && <Note>ЖИ әлі қосылмаған. Бос үлгіні өзіңіз толтыра аласыз, ал ЖИ үшін {user!.role === 'admin' ? 'серверге GEMINI_API_KEY не OPENAI_API_KEY енгізіңіз.' : 'әкімшіге хабарласыңыз.'}</Note>}
-    <div className="quick"><a href="#/studio/ҚМЖ" className="q1"><b>ҚМЖ</b><span>№130 бұйрық нысаны</span></a><a href="#/studio/БЖБ" className="q2"><b>БЖБ</b><span>Бөлім бойынша, 7–20 балл</span></a><a href="#/studio/ТЖБ" className="q3"><b>ТЖБ</b><span>Тоқсандық, 25 не 30 балл</span></a><a href="#/game/new" className="q4" style={{ backgroundImage: 'linear-gradient(90deg,#7d1430ee,#7d143066),url(/games/race.webp)' }}><b>Ойын</b><span>Өз сұрақтарыңызбен 11 ойын</span></a></div>
+    <div className="quick"><a href="#/studio/ҚМЖ" className="q1"><b>ҚМЖ</b><span>№130 бұйрық нысаны</span></a><a href="#/studio/БЖБ" className="q2"><b>БЖБ</b><span>Бөлім бойынша, 7–20 балл</span></a><a href="#/studio/ТЖБ" className="q3"><b>ТЖБ</b><span>Тоқсандық, 25 не 30 балл</span></a><a href="#/games" className="q4" style={{ backgroundImage: `linear-gradient(90deg,#7d1430ee,#7d143066),url(${ART3D.race})` }}><b>Ойын</b><span>{MODES.length} ойын, сұрағын ЖИ құрайды</span></a></div>
     <div className="head"><h2>Материалдарым</h2>{Boolean(data?.materials.length) && <input type="search" placeholder="Іздеу" aria-label="Материал іздеу" value={q} onChange={e => setQ(e.target.value)} />}</div>
     {error ? <Note bad>{error}</Note> : !data ? <Spin /> : list.length ? <Rows list={list} remove={remove} /> : <p className="empty">{q ? 'Ештеңе табылмады. Басқа сөзбен іздеп көріңіз.' : 'Мұнда өзіңіз жасаған жоспарлар мен ойындар тұрады. Алғашқысын жоғарыдан бастаңыз.'}</p>}</>;
 }

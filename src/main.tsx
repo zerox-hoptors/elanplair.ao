@@ -1,6 +1,7 @@
 import '@fontsource-variable/onest';
 import '@fontsource-variable/geologica';
 import './style.css';
+import './games.css';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bot, FileText, Gamepad2, Home, Image, Library, LogOut, Menu, ShieldCheck, TimerReset, UserRound, X } from 'lucide-react';

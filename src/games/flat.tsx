@@ -39,7 +39,7 @@ export function Memory({ set, done }: GameProps) {
       setTimeout(() => { setFound(f); setOpen([]); if (f.length === n) done({ score: Math.max(1, n - Math.max(0, Math.floor((moves + 1 - n * 1.5) / 2))), max: n, text: `${moves + 1} жүріс` }) }, 550);
     } else setTimeout(() => setOpen([]), 1300);
   };
-  return <><p className="ask">Жүріс: {moves}. Табылғаны: {found.length} / {n}</p><div className="memory">{cards.map((c, k) => { const up = open.includes(k) || found.includes(c.i); return <button key={k} className={(up ? 'up' : '') + (c.term ? ' term' : '') + (found.includes(c.i) ? ' found' : '')} disabled={found.includes(c.i)} aria-label={up ? c.text : `Жабық карта ${k + 1}`} onClick={() => flip(k)}>{up ? c.text : <img src="/icon.svg" alt="" />}</button> })}</div></>;
+  return <><p className="ask">Жүріс: {moves}. Табылғаны: {found.length} / {n}</p><div className="memory">{cards.map((c, k) => { const up = open.includes(k) || found.includes(c.i); return <button key={k} className={(up ? 'up' : '') + (c.term ? ' term' : '') + (found.includes(c.i) ? ' found' : '')} disabled={found.includes(c.i)} aria-label={up ? c.text : `Жабық карта ${k + 1}`} onClick={() => flip(k)}>{up ? c.text : <svg viewBox="8 6 48 50" aria-hidden="true"><path d="M32 54V26M32 30C32 14 12 10 11 23c-.6 8 10 9 10 2M32 30c0-16 20-20 21-7 .6 8-10 9-10 2" /></svg>}</button> })}</div></>;
 }
 
 export function Quiz({ set, done }: GameProps) {
