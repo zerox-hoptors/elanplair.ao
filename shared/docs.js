@@ -3,7 +3,7 @@
 // grade scale are computed here so every document follows the orders regardless of the model.
 // ҚМЖ: ҚР БҒМ 2020-04-06 №130. БЖБ/ТЖБ: ҚР БҒМ 2008-03-18 №125 (өзгерістерімен).
 export const lessonMinutes=v=>[35,40,45].includes(Number(v))?Number(v):45;
-export const LIMITS={'БЖБ':{min:7,max:20,def:10,time:20},'ТЖБ':{allowed:[25,30],def:25,time:40},'Аралық бағалау':{min:7,max:20,def:10,time:20}};
+export const LIMITS={'БЖБ':{min:7,max:20,def:10,time:20},'ТЖБ':{min:20,max:30,def:25,time:40},'Аралық бағалау':{min:7,max:20,def:10,time:20}};
 export const isAssessment=k=>Object.hasOwn(LIMITS,k);
 export const isLesson=k=>k==='ҚМЖ'||k==='Ашық сабақ';
 // Since 2026-09-01 grades 1–4 have no БЖБ/ТЖБ; interim assessment (аралық бағалау) replaces them in grades 2–4.
@@ -12,7 +12,7 @@ export function assessmentError(kind,grade){
  if(kind==='Аралық бағалау'&&(grade<2||grade>4))return '«Аралық бағалау» тек 2–4-сыныптарға арналған. 5–11-сыныпта БЖБ немесе ТЖБ таңдаңыз.';
  return '';
 }
-export function maxPoints(kind,wanted){const l=LIMITS[kind],n=Math.round(Number(wanted));if(l.allowed)return l.allowed.includes(n)?n:l.def;return n>=l.min&&n<=l.max?n:l.def}
+export function maxPoints(kind,wanted){const l=LIMITS[kind],n=Math.round(Number(wanted));return n>=l.min&&n<=l.max?n:l.def}
 // 0–39% → 2, 40–64% → 3, 65–84% → 4, 85–100% → 5. Integer maths avoids 0.65*20 float drift.
 export function gradeScale(max){const at=p=>Math.ceil(p*max/100),a=at(40),b=at(65),c=at(85);return[{grade:2,from:0,to:a-1,pct:'0–39%'},{grade:3,from:a,to:b-1,pct:'40–64%'},{grade:4,from:b,to:c-1,pct:'65–84%'},{grade:5,from:c,to:max,pct:'85–100%'}]}
 const T={
@@ -38,9 +38,13 @@ export function fitSum(values,total){
  while(sum()!==total){const up=sum()<total,i=v.indexOf(Math.max(...v));v[i]+=up?1:-1}
  return v;
 }
-export function normalizeLesson(raw,total=45){
+// The homework always has a row of its own, even when the AI has put it into the last stage.
+const HOME={kk:'Үй тапсырмасы',ru:'Домашнее задание',en:'Homework'},HOMEROW=/(^|\. )(үй тапсырмасы|домашнее задание|homework)\.?$/i;
+const HOMEDO={kk:['Күнделікке жазады, түсінбегенін сұрайды.','Келесі сабақта тексеріледі','Оқулық, күнделік'],ru:['Записывает в дневник, задаёт вопросы.','Проверяется на следующем уроке','Учебник, дневник'],en:['Writes it down and asks questions.','Checked at the next lesson','Textbook, diary']};
+export function normalizeLesson(raw,total=45,lang='kk'){
  const stages=(Array.isArray(raw?.stages)?raw.stages:[]).filter(s=>s&&str(s.teacher)&&str(s.student)).slice(0,12);
  if(stages.length<3)throw Error('Жоспардың кезеңдері толық емес');
+ if(!stages.some(s=>HOMEROW.test(str(s.name)))){const l=HOME[lang]?lang:'kk',[student,assessment,resources]=HOMEDO[l];stages.push({name:HOME[l],minutes:2,teacher:str(raw.home)||'…',student,assessment,resources})}
  const minutes=fitSum(stages.map(s=>s.minutes),lessonMinutes(total));
  return{section:str(raw.section,300),goals:list(raw.goals),values:str(raw.values,600),stages:stages.map((s,i)=>({name:str(s.name,200),minutes:minutes[i],teacher:str(s.teacher),student:str(s.student),assessment:str(s.assessment),resources:str(s.resources)}))};
 }
@@ -104,5 +108,5 @@ export function renderTest(p,o){
 }
 // Empty official forms for teachers who prefer to write everything themselves, or when AI is off.
 const LINE='…';
-export const blankLesson=(minutes=45)=>{const m=lessonMinutes(minutes);return normalizeLesson({goals:[LINE],values:LINE,stages:[['Сабақтың басы',5],['Сабақтың ортасы',m-10],['Сабақтың соңы',5]].map(([name,min])=>({name,minutes:min,teacher:LINE,student:LINE,assessment:LINE,resources:LINE}))},m)};
+export const blankLesson=(minutes=45,lang='kk')=>{const m=lessonMinutes(minutes);return normalizeLesson({goals:[LINE],values:LINE,stages:[['Сабақтың басы',5],['Сабақтың ортасы',m-10],['Сабақтың соңы',5]].map(([name,min])=>({name,minutes:min,teacher:LINE,student:LINE,assessment:LINE,resources:LINE}))},m,lang)};
 export const blankAssessment=points=>{const n=points>=25?6:4;return normalizeAssessment({objectives:[],tasks:Array.from({length:n},(_,i)=>({text:LINE,type:LINE,objective:LINE,criterion:LINE,level:i<n/3?'Білу және түсіну':i<n*2/3?'Қолдану':'Жоғары деңгей дағдылары',answer:LINE,descriptors:[{text:LINE,points:1},{text:LINE,points:1}]}))},points)};

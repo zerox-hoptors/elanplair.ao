@@ -9,7 +9,8 @@ const MAIN = ['ҚМЖ', 'БЖБ', 'ТЖБ', 'Аралық бағалау'], MORE
 const FAST = ['Презентация', 'Жұмыс парағы', 'Ашық сабақ'];
 /** Kinds that come in several forms. */
 const SUB: Record<string, string[]> = { 'Іс қағазы': ['Оқушыға мінездеме', 'Сыныпқа мінездеме', 'Жиналыс хаттамасы', 'Өтініш', 'Түсініктеме хат', 'Анықтама', 'Бұйрық жобасы', 'Есеп', 'Алғыс хат', 'Ұсыныс хат', 'Акт', 'Хабарлама хат'], 'Ата-аналар жиналысы': ['Ата-аналар жиналысы', 'Сынып жиналысы', 'Ата-анамен жеке кездесу', 'Ата-аналарға арналған тренинг'], 'Семинар, тренинг': ['Семинар', 'Тренинг', 'Шеберлік сабағы (мастер-класс)', 'Коучинг'], 'Мақала': ['Әдістемелік мақала', 'Ғылыми-педагогикалық мақала', 'Газетке, сайтқа мақала'], 'Баяндама': ['Педкеңеске', 'Әдістемелік бірлестікке', 'Конференцияға', 'Ата-аналарға'] }, TESTS = ['ҰБТ тесті', 'Оқу сауаттылығы'];
-const ABOUT: Record<string, string> = { 'ҚМЖ': '№130 бұйрық нысаны: паспорт және бес бағанды сабақ барысы.', 'БЖБ': '№125 бұйрық: 5–11-сынып, 7–20 балл, 20 минут.', 'ТЖБ': '№125 бұйрық: 5–11-сынып, 25 не 30 балл, 40 минут.', 'Аралық бағалау': '2–4-сынып: 2026 жылғы 1 қыркүйектен БЖБ мен ТЖБ орнына.' };
+const ABOUT: Record<string, string> = { 'ҚМЖ': '№130 бұйрық нысаны: паспорт және бес бағанды сабақ барысы.', 'БЖБ': '№125 бұйрық: 5–11-сынып, 7–20 балл, 20 минут.', 'ТЖБ': '№125 бұйрық: 5–11-сынып, 20–30 балл, 40 минут.', 'Аралық бағалау': '2–4-сынып: 2026 жылғы 1 қыркүйектен БЖБ мен ТЖБ орнына.' };
+const range = (kind: string) => { const l = LIMITS[kind as keyof typeof LIMITS]; return Array.from({ length: l.max - l.min + 1 }, (_, i) => i + l.min) };
 const PRACTICAL = ['Көркем еңбек'];
 
 export function Studio({ first }: { first?: string }) {
@@ -34,7 +35,7 @@ export function Studio({ first }: { first?: string }) {
     if (!f.topic.trim()) return setError('Сабақтың тақырыбын жазыңыз.');
     setBusy(true);
     try {
-      if (blank) { const o = { ...f, lang: f.language, points: exam ? maxPoints(f.kind, f.points) : 0 }; await finish(exam ? renderAssessment(blankAssessment(o.points), o) : renderLesson(blankLesson(f.minutes), o)) }
+      if (blank) { const o = { ...f, lang: f.language, points: exam ? maxPoints(f.kind, f.points) : 0 }; await finish(exam ? renderAssessment(blankAssessment(o.points), o) : renderLesson(blankLesson(f.minutes, f.language), o)) }
       else { const r = await call<{ content: string }>('POST', 'generate', { ...f, sub, source: official ? '' : f.source }); await finish(r.content); toast('Құжат дайын. Қолданар алдында тексеріп шығыңыз.') }
     } catch (e) { setError((e as Error).message) }
     setBusy(false);
@@ -46,7 +47,7 @@ export function Studio({ first }: { first?: string }) {
       <div className="full"><Field label={exam && f.kind === 'ТЖБ' ? 'Тоқсанда өтілген тақырыптар' : 'Тақырып'}><input maxLength={500} value={f.topic} placeholder="Мысалы: Квадрат теңдеулер" onChange={e => put({ topic: e.target.value })} /></Field></div>
       <Field label="Пән"><Subjects value={f.subject} set={subject => put({ subject })} /></Field><Field label="Сынып"><Grades value={f.grade} set={grade => put({ grade })} /></Field>
       {lesson && <Field label="Сабақ ұзақтығы"><select value={f.minutes} onChange={e => put({ minutes: +e.target.value })}>{[45, 40, 35].map(x => <option key={x} value={x}>{x} минут</option>)}</select></Field>}
-      {exam && <><Field label="Ең жоғары балл"><select value={maxPoints(f.kind, f.points)} onChange={e => put({ points: +e.target.value })}>{(f.kind === 'ТЖБ' ? LIMITS['ТЖБ'].allowed : Array.from({ length: 14 }, (_, i) => i + 7)).map((x: number) => <option key={x}>{x}</option>)}</select></Field><Field label="Тоқсан"><select value={f.quarter} onChange={e => put({ quarter: e.target.value })}>{[1, 2, 3, 4].map(x => <option key={x}>{x}</option>)}</select></Field></>}
+      {exam && <><Field label="Ең жоғары балл"><select value={maxPoints(f.kind, f.points)} onChange={e => put({ points: +e.target.value })}>{range(f.kind).map((x: number) => <option key={x}>{x}</option>)}</select></Field><Field label="Тоқсан"><select value={f.quarter} onChange={e => put({ quarter: e.target.value })}>{[1, 2, 3, 4].map(x => <option key={x}>{x}</option>)}</select></Field></>}
       {f.kind === 'Презентация' && <Field label="Слайд саны"><input type="number" min={3} max={15} value={f.slides} onChange={e => put({ slides: +e.target.value })} /></Field>}
       {subs && <Field label="Түрі"><select value={sub} onChange={e => put({ sub: e.target.value })}>{subs.map(x => <option key={x}>{x}</option>)}</select></Field>}{TESTS.includes(f.kind) && <Field label="Тапсырма саны"><select value={f.count} onChange={e => put({ count: +e.target.value })}>{(f.kind === 'ҰБТ тесті' ? [10, 15, 20, 25] : [5, 10, 15, 20]).map(x => <option key={x}>{x}</option>)}</select></Field>}
       {official && <div className="full"><Field label="Оқу мақсаты" hint="Кодымен бірге оқу бағдарламасынан көшіріңіз. Бос қалдырсаңыз, құжатта «нақтылау керек» деп белгіленеді."><textarea rows={2} maxLength={1500} value={f.objective} onChange={e => put({ objective: e.target.value })} /></Field></div>}

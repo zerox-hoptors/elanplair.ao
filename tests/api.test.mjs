@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { api } from '../server/app.js';
 import { openDb } from '../server/db.js';
-import { blankAssessment, blankLesson, gradeScale, normalizeAssessment, normalizeGame, normalizeLesson, renderAssessment, renderLesson } from '../shared/docs.js';
+import { blankAssessment, blankLesson, gradeScale, maxPoints, normalizeAssessment, normalizeGame, normalizeLesson, renderAssessment, renderLesson } from '../shared/docs.js';
 
 const env = { ADMIN_EMAIL: 'boss@school.test', ADMIN_PASSWORD: 'test-pw' };
 async function setup() {
@@ -91,4 +91,11 @@ test('БЖБ/ТЖБ points match the maximum and the grade scale', () => {
 
 test('broken AI game data is rejected', () => {
   assert.throws(() => normalizeGame({ questions: [{ q: 'a', options: ['1', '1', '2', '3'], answer: 0 }], pairs: [] }));
+});
+test('ТЖБ takes any maximum from 20 to 30 and ҚМЖ always has a homework row', () => {
+  for (const n of [20, 23, 30]) assert.equal(maxPoints('ТЖБ', n), n); for (const n of [19, 31, 'x']) assert.equal(maxPoints('ТЖБ', n), 25); assert.equal(maxPoints('БЖБ', 25), 10);
+  const st = (name, minutes) => ({ name, minutes, teacher: 'т', student: 'о' }), three = [st('Сабақтың басы', 5), st('Сабақтың ортасы', 35), st('Сабақтың соңы. Үй тапсырмасын тексеру', 5)];
+  const a = normalizeLesson({ stages: three, home: '12-есеп' }, 45), last = a.stages.at(-1); assert.equal(last.name, 'Үй тапсырмасы'); assert.equal(last.teacher, '12-есеп'); assert.equal(a.stages.reduce((n, x) => n + x.minutes, 0), 45);
+  assert.equal(normalizeLesson({ stages: [...three, st('Үй тапсырмасы', 2)] }, 45).stages.length, 4); assert.equal(normalizeLesson({ stages: three }, 40, 'ru').stages.at(-1).name, 'Домашнее задание');
+  assert.match(renderLesson(blankLesson(45), { subject: 'Физика', grade: 7, topic: 'Күш', lang: 'kk' }), /Үй тапсырмасы<br>\d мин/);
 });

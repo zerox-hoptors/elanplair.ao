@@ -94,10 +94,10 @@ export function base(b){
 }
 const lessonPrompt=b=>base(b)+`
 ҚР БҒМ 2020 жылғы 6 сәуірдегі №130 бұйрығы бойынша ${lessonMinutes(b.minutes)} минуттық ${b.kind==='Ашық сабақ'?'ашық сабақтың ':''}қысқа мерзімді сабақ жоспарының мазмұнын құрастыр. Кесте мен рәсімдеуді жүйе өзі жасайды, сен ТЕК JSON қайтар:
-{"section":"бөлім атауы","goals":["өлшенетін сабақ мақсаты"],"values":"құндылық және ол сабақта қалай көрінеді","stages":[{"name":"Сабақтың басы","minutes":5,"teacher":"...","student":"...","assessment":"...","resources":"..."}]}
+{"section":"бөлім атауы","goals":["өлшенетін сабақ мақсаты"],"values":"құндылық және ол сабақта қалай көрінеді","stages":[{"name":"Сабақтың басы","minutes":5,"teacher":"...","student":"...","assessment":"...","resources":"..."}],"home":"үй тапсырмасының толық мәтіні"}
 stages: 4–7 кезең; атаулары «Сабақтың басы», «Сабақтың ортасы» (мысалы «Сабақтың ортасы. 1-тапсырма»), «Сабақтың соңы»; minutes қосындысы дәл ${lessonMinutes(b.minutes)}.
 teacher — мұғалім не істейді және тапсырманың ТОЛЫҚ мәтіні (сұрақтар, есептер, сөйлемдер), әдіс атауы, саралау. student — оқушы не істейді және күтілетін дұрыс жауаптар. assessment — дескрипторлар балымен және кері байланыс тәсілі. resources — нақты құралдар.
-Міндетті: үй тапсырмасын тексеру не білімді өзектендіру, жеке және жұптық/топтық жұмыс, саралау, қалыптастырушы бағалау, рефлексия, үй тапсырмасы. Ұяшық ішінде жаңа жолды \\n арқылы бер, «|» таңбасын және Markdown қолданба.`;
+Міндетті: үй тапсырмасын тексеру не білімді өзектендіру, жеке және жұптық/топтық жұмыс, саралау, қалыптастырушы бағалау, рефлексия. Үй тапсырмасын кезеңге қоспа, home өрісіне бөлек жаз: нақты не істеу керек, қалай тексеріледі. Ұяшық ішінде жаңа жолды \\n арқылы бер, «|» таңбасын және Markdown қолданба.`;
 const assessmentPrompt=(b,p)=>base(b)+`
 «${b.kind}» жұмысын ҚР БҒМ 2008 жылғы 18 наурыздағы №125 бұйрығымен бекітілген критериалды бағалау талаптарына сай құрастыр. Ең жоғары балл: ${p}. Орындау уақыты: ${LIMITS[b.kind].time} минут.${b.kind==='ТЖБ'?' Тоқсан материалын қамтитын, әртүрлі деңгейдегі тапсырмалар болсын.':''} Кестелерді жүйе өзі жасайды, сен ТЕК JSON қайтар:
 {"section":"бөлім атауы","objectives":["оқу мақсаты"],"tasks":[{"text":"оқушыға арналған толық тапсырма","type":"Көп таңдауы бар / Қысқа жауап / Толық жауап","objective":"осы тапсырма тексеретін мақсат","criterion":"бағалау критерийі","level":"Білу және түсіну / Қолдану / Жоғары деңгей дағдылары","descriptors":[{"text":"оқушы не істейді","points":1}],"answer":"толық дұрыс жауап немесе шешу жолы"}]}
@@ -150,7 +150,7 @@ const RULES={
 export async function generateMaterial(env,input){
  const b={...input},deadline=Date.now()+54000,opts={...b,lang:b.language};
  const bad=assessmentError(b.kind,b.grade);if(bad)throw new AIError(bad,400);
- if(isLesson(b.kind)){const a=await structured(env,lessonPrompt(b),r=>normalizeLesson(r,b.minutes),deadline);return{content:renderLesson(a.data,opts),provider:a.provider,model:a.model}}
+ if(isLesson(b.kind)){const a=await structured(env,lessonPrompt(b),r=>normalizeLesson(r,b.minutes,b.language),deadline);return{content:renderLesson(a.data,opts),provider:a.provider,model:a.model}}
  if(isAssessment(b.kind)){const p=maxPoints(b.kind,b.points),a=await structured(env,assessmentPrompt(b,p),r=>normalizeAssessment(r,p),deadline);return{content:renderAssessment(a.data,{...opts,points:p}),provider:a.provider,model:a.model}}
  if(b.kind===GAME_KIND){const n=Math.max(6,Math.min(20,Number(b.count)||10)),a=await structured(env,gamePrompt(b,n),normalizeGame,deadline);return{game:a.data,provider:a.provider,model:a.model}}
  if(b.kind==='Квест'){const n=Math.max(0,Math.min(40,Number(b.count)||0)),a=await structured(env,questPrompt(b,n),r=>normalizeQuest(r,n),deadline,{quick:true});return{quest:a.data,provider:a.provider,model:a.model}}
