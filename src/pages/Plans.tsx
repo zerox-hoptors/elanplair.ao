@@ -4,7 +4,7 @@ import { call, go, SUBJECTS, useApp } from '../api';
 import { docxBlob, save } from '../export';
 import { link, TOOLS } from '../media/kinds';
 import { steady } from '../media/steady';
-import { Field, Grades, Note, Subjects } from '../ui';
+import { Field, Grades, Note, Subjects, Writing } from '../ui';
 
 const useBase = () => { const { user } = useApp(); return useState({ subject: SUBJECTS.includes(user!.subject) ? user!.subject : SUBJECTS[0], grade: 5, language: 'kk', minutes: 45, teacher: user!.name, school: user!.school, notes: '' }) };
 
@@ -44,7 +44,7 @@ export function Year() {
       <fieldset className="full terms"><legend>Тоқсандар</legend>{terms.map((t, q) => <div key={q}><b>{q + 1}-тоқсан</b><input type="date" aria-label={`${q + 1}-тоқсан басы`} value={t[0]} onChange={e => setTerms(o => o.map((x, k) => k === q ? [e.target.value, x[1]] : x))} /><input type="date" aria-label={`${q + 1}-тоқсан соңы`} value={t[1]} onChange={e => setTerms(o => o.map((x, k) => k === q ? [x[0], e.target.value] : x))} /><span>{dates[q].length} сағат</span></div>)}<small>2026–2027 оқу жылының мерзімі қойылған. Мереке күндері есептелмейді, ауыстырылған демалыстарды өзіңіз ескеріңіз. Кесте бағандары мектептерде жиі қолданылатын үлгімен алынған, мектебіңіздің бекіткен нысанымен салыстырыңыз.</small></fieldset>
       <div className="full"><Field label="Оқу бағдарламасының мәтіні" hint="Ұзақ мерзімді жоспарды осында қойсаңыз, бөлімдер мен мақсат кодтары дәл шығады. Қоймасаңыз, ЖИ кодсыз жазады."><textarea rows={6} maxLength={60000} value={source} onChange={e => setSource(e.target.value)} /></Field></div>
       <Field label="Педагогтің Т.А.Ә."><input maxLength={150} value={f.teacher} onChange={e => put({ teacher: e.target.value })} /></Field><Field label="Мектеп"><input maxLength={150} value={f.school} onChange={e => put({ school: e.target.value })} /></Field>
-      {wait && <Note>{wait}</Note>}{(error || wrong) && <Note bad>{error || wrong}</Note>}<div className="row full"><button className="btn" disabled={busy || !status.ai || Boolean(wrong)}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? `${at + 1}-тоқсан құрылуда…` : 'Жылдық жоспар құру'}</button>{!status.ai && <span>ЖИ кілті қосылмаған.</span>}</div></form></>;
+      {wait && <Note>{wait}</Note>}{(error || wrong) && <Note bad>{error || wrong}</Note>}<div className="row full"><button className="btn" disabled={busy || !status.ai || Boolean(wrong)}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? `${at + 1}-тоқсан құрылуда…` : 'Жылдық жоспар құру'}</button>{!status.ai && <span>ЖИ кілті қосылмаған.</span>}</div><Writing busy={busy} /></form></>;
 }
 
 // ---------- Several materials in a row ----------
@@ -54,7 +54,8 @@ function useJobs() {
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, []);
   const run = async (list: Job[], subject: string, grade: number) => {
     const all = list.map(j => j.state === 'ok' ? j : { ...j, state: 'wait' as Job['state'], error: '' }), mark = (i: number, x: Partial<Job>) => { all[i] = { ...all[i], ...x }; if (alive.current) setJobs([...all]) }; setBusy(true); setJobs([...all]);
-    for (let i = 0; i < all.length && alive.current; i++) if (all[i].state !== 'ok') { mark(i, { state: 'run' }); try { const m = await steady(all[i].make, setWait, () => alive.current), r = await call<{ id: string }>('POST', 'materials', { ...m, title: m.title.slice(0, 200), subject, grade }); mark(i, { state: 'ok', id: r.id, content: m.content, kind: m.kind }) } catch (e) { mark(i, { state: 'bad', error: (e as Error).message }) } }
+    let next = 0; const work = async () => { for (let i = next++; i < all.length && alive.current; i = next++) if (all[i].state !== 'ok') { mark(i, { state: 'run' }); try { const m = await steady(all[i].make, setWait, () => alive.current), r = await call<{ id: string }>('POST', 'materials', { ...m, title: m.title.slice(0, 200), subject, grade }); mark(i, { state: 'ok', id: r.id, content: m.content, kind: m.kind }) } catch (e) { mark(i, { state: 'bad', error: (e as Error).message }) } } };
+    await Promise.all([work(), work(), work()]);
     if (alive.current) { setBusy(false); setWait('') }
   };
   return { jobs, busy, wait, run };
@@ -91,5 +92,5 @@ export function Summary() {
   const run = async (e: FormEvent) => { e.preventDefault(); setBusy(true); setError(''); try { const r = await call<{ data: { content: string } }>('POST', 'make', { ...f, tool: 'summary', topic: topic || 'Видео тақырыбын өзің анықта', url, source }), t = topic || /^#\s+(.+)$/m.exec(r.data.content)?.[1]?.replace(/\*/g, '') || 'Видео', m = await call<{ id: string }>('POST', 'materials', { title: `Видео конспект. ${t}`.slice(0, 200), subject: f.subject, grade: f.grade, kind: 'Видео конспект', content: r.data.content }); go('doc/' + m.id) } catch (x) { setError((x as Error).message) } setBusy(false) };
   return <><a className="back" href="#/ai">ЖИ құралдар</a><h1>Видео бойынша конспект</h1><p className="sub">YouTube сілтемесін қойыңыз. ЖИ видеоны көріп, конспект, терминдер кестесі мен сұрақтар жазады.</p>
     <form className="form" onSubmit={run}><div className="full"><Field label="YouTube сілтемесі" hint="Тек ашық (public) видео. 30 минуттан ұзақ видео үлгермеуі мүмкін, қысқасын таңдаңыз не мәтінін қойыңыз."><input value={url} maxLength={300} placeholder="https://www.youtube.com/watch?v=…" onChange={e => setUrl(e.target.value)} /></Field></div><div className="full"><Field label="Не видеоның мәтіні (субтитрі)"><textarea rows={4} maxLength={20000} value={source} onChange={e => setSource(e.target.value)} /></Field></div><div className="full"><Field label="Сабақ тақырыбы (міндетті емес)"><input maxLength={500} value={topic} onChange={e => setTopic(e.target.value)} /></Field></div><Field label="Пән"><Subjects value={f.subject} set={subject => put({ subject })} /></Field><Field label="Сынып"><Grades value={f.grade} set={grade => put({ grade })} /></Field><Field label="Конспект тілі"><select value={f.language} onChange={e => put({ language: e.target.value })}><option value="kk">Қазақша</option><option value="ru">Орысша</option><option value="en">Ағылшынша</option></select></Field>
-      {error && <Note bad>{error}</Note>}<div className="row full"><button className="btn" disabled={busy || !status.ai || !(url.trim() || source.trim())}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? 'Видео қаралуда…' : 'Конспект жасау'}</button>{!status.ai && <span>ЖИ кілті қосылмаған.</span>}</div></form></>;
+      {error && <Note bad>{error}</Note>}<div className="row full"><button className="btn" disabled={busy || !status.ai || !(url.trim() || source.trim())}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? 'Видео қаралуда…' : 'Конспект жасау'}</button>{!status.ai && <span>ЖИ кілті қосылмаған.</span>}</div><Writing busy={busy} /></form></>;
 }

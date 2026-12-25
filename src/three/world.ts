@@ -5,7 +5,7 @@ import bumps from '../assets/world/height.webp';
 import { COUNTRIES, country, FLAGS } from '../world/info';
 import { LAKES, LAND } from '../world/map';
 import { createEagle } from './animals';
-import { LANDMARKS } from './landmarks';
+import { hasPlace, place } from './places';
 import type { MapOn, MapScene, Paint } from './mapscene';
 import { createStage, mat, mesh } from './stage';
 
@@ -110,9 +110,10 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
   const fm = new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }); fm.onBeforeCompile = p => { p.uniforms.wave = wave; p.vertexShader = p.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell; uniform float wave;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv = (vec2(cell.x + .02 + uv.x * .96, ${rows}. - 1. - cell.y + .02 + uv.y * .96)) / vec2(${FLAGS.cols}., ${rows}.);`).replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.z += sin(position.x * 6. - wave * 5.) * .07 * position.x; transformed.y += sin(position.x * 5. - wave * 4.) * .03 * position.x;') };
   const cloths = new THREE.InstancedMesh(fg, fm, IDS.length), poles = new THREE.InstancedMesh(new THREE.CylinderGeometry(.035, .035, 2.05, 8).translate(0, 1, 0), mat(0xf4ead6, { roughness: .4 }), IDS.length), planted: string[] = []; for (const o of [cloths, poles]) { o.count = 0; o.frustumCulled = false; globe.add(o) }
   const tall = new Map<string, number>(), sights = new Map<string, { g: THREE.Group; k: number }>(), storms = new Map<string, THREE.Group>();
+  const stands = (k: string, now = false) => { if (!hasPlace(k) || sights.has(k)) return; const q = place(k, s.scene, false), [a, b] = spot(k); stand(q, a, b, R + rise(a, b) - .01); q.scale.setScalar(.001); globe.add(q); sights.set(k, { g: q, k: now ? 1 : 0 }) };
   const plant = (k: string, now: boolean) => {
     if (tall.has(k)) return; tall.set(k, now ? 1 : 0); cell.setXY(planted.length, country(k).flag % FLAGS.cols, Math.floor(country(k).flag / FLAGS.cols)); cell.needsUpdate = true; planted.push(k); cloths.count = poles.count = planted.length;
-    const make = LANDMARKS[k]; if (make && !sights.has(k)) { const q = make(), [a, b] = spot(k); stand(q, a, b, R + rise(a, b) - .01); q.scale.setScalar(.001); globe.add(q); sights.set(k, { g: q, k: now ? 1 : 0 }) }
+    stands(k, now);
   };
   const drop = (o: THREE.Object3D) => { o.removeFromParent(); o.traverse(q => { const m = q as THREE.Mesh; m.geometry?.dispose(); for (const w of m.material ? [m.material].flat() : []) w.dispose() }) };
   const cloud = (k: string, yes: boolean) => {
@@ -137,7 +138,7 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
       const [a, b] = spot(k); at(a, b, R + rise(a, b), v3).applyMatrix4(globe.matrixWorld); if (v3.dot(cam) / (v3.length() * near) < edge) continue;
       v3.project(s.camera); const px = (v3.x + 1) / 2 * w, py = (1 - v3.y) / 2 * h; if (px < -40 || px > w + 40 || py < -20 || py > h + 20) continue;
       const size = k === focus ? 20 : Math.min(19, Math.max(phone ? 11.5 : 12.5, wide * .13)), words = country(k).name.split(' '), text: string[] = []; for (const q of words) if (text.length && (text[text.length - 1] + ' ' + q).length < 13) text[text.length - 1] += ' ' + q; else text.push(q);
-      o2.font = `700 ${size}px "Rubik Variable",Arial,sans-serif`; const lw = Math.max(...text.map(q => o2.measureText(q).width)), flag = open && flagsImg && !tall.has(k), full = text.length * size * 1.08 + (flag ? size * 1.5 : 0), top = py + (small || tall.has(k) ? 9 : -full / 2), r = [px - lw / 2 - 2, top, px + lw / 2 + 2, top + full];
+      o2.font = `700 ${size}px "Rubik Variable",Arial,sans-serif`; const lw = Math.max(...text.map(q => o2.measureText(q).width)), flag = open && flagsImg && !tall.has(k), full = text.length * size * 1.08 + (flag ? size * 1.5 : 0), model = sights.get(k), top = py + (model ? Math.max(9, model.g.scale.x / unit * .62) : small || tall.has(k) ? 9 : -full / 2), r = [px - lw / 2 - 2, top, px + lw / 2 + 2, top + full];
       if (k !== focus && taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1])) continue; if (k === focus && taken.length) continue; taken.push(r);
       let y = top; if (flag) { const n = country(k).flag, fw = size * 1.8, fh = size * 1.35; o2.fillStyle = '#fff'; o2.fillRect(px - fw / 2 - 1, y - 1, fw + 2, fh + 2); o2.drawImage(flagsImg!, n % FLAGS.cols * FLAGS.w, Math.floor(n / FLAGS.cols) * FLAGS.h, FLAGS.w, FLAGS.h, px - fw / 2, y, fw, fh); y += size * 1.5 }
       o2.lineWidth = size * .28; o2.strokeStyle = '#fffdf2ee'; o2.fillStyle = k === focus ? '#a3201b' : '#13243a'; text.forEach((q, i) => { const yy = y + size * (.54 + i * 1.08); o2.strokeText(q, px, yy); o2.fillText(q, px, yy) });
@@ -145,7 +146,7 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
   };
 
   // ---- movement: the globe turns under a camera that only comes nearer or goes away
-  const calm = s.still, eye = { lon: VIEW[start][0], lat: VIEW[start][1], d: 60 }, want = { ...eye }; let free = true, follow = false, zoom = VIEW[start][2], raise = 0, lift = 0, scale = .5, home = play.has('KZ') ? 'KZ' : [...play][0], angle = 0;
+  const calm = s.still, eye = { lon: VIEW[start][0], lat: VIEW[start][1], d: 60 }, want = { ...eye }; let browse = false, seek = 0, free = true, follow = false, zoom = VIEW[start][2], raise = 0, lift = 0, scale = .5, home = play.has('KZ') ? 'KZ' : [...play][0], angle = 0;
   let trip: { a: THREE.Vector3; b: THREE.Vector3; w: number; t: number; time: number; done: () => void } | null = null;
   const far = () => Math.min(R / Math.sin(Math.atan(TAN * Math.min(1, s.camera.aspect))) * 1.06, 50), away = () => R + (far() - R) * zoom;
   const close = (k: string) => { const narrow = Math.min(1, s.camera.aspect), need = Math.max(SPAN[k][0] / Math.min(1.5, s.camera.aspect), SPAN[k][1]) * RAD * R / (2 * TAN * .52); return R + Math.min(far() - R, Math.max(narrow < 1 ? 3.4 : 2.6, need)) };
@@ -172,8 +173,10 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
     // Near the ground the camera leans, so that flags and towers are seen from the side.
     const g1 = eye.d - R, q1 = Math.min(1, Math.max(0, 1 - (g1 - 2) / 16)), lean = 50 * RAD * q1 * q1 * (3 - 2 * q1); s.camera.position.set(0, -Math.sin(lean) * g1, R + Math.cos(lean) * g1); s.camera.near = Math.max(.1, g1 * .1); s.camera.lookAt(0, 0, R); s.camera.updateMatrixWorld();
     TINY.forEach((id, i) => { const [a, b] = spot(id), r = Math.min(.12, unitNow * (id in shown ? 3.4 : 4.4)); m4.compose(at(a, b, R + rise(a, b) + r * .4, v3), q4.identity(), one.setScalar(r)); pins.setMatrixAt(i, m4) }); pins.instanceMatrix.needsUpdate = true;
-    const pole = Math.min(.9, unitNow * (phone ? 19 : 25)); planted.forEach((id, i) => { let q = tall.get(id)!; if (q < 1) tall.set(id, q = Math.min(1, q + dt * 1.6)); const e = 1 + 2.7 * (q - 1) ** 3 + 1.7 * (q - 1) ** 2, [a, b] = spot(id), off = LANDMARKS[id] ? unitNow * (phone ? 34 : 46) / R / RAD / Math.cos(b * RAD) : 0; stand(dummy, a - off, b, R + rise(a, b)); dummy.rotateX(lean - 62 * RAD); dummy.scale.setScalar(Math.max(.0001, pole * e)); dummy.updateMatrix(); cloths.setMatrixAt(i, dummy.matrix); poles.setMatrixAt(i, dummy.matrix) }); if (planted.length) cloths.instanceMatrix.needsUpdate = poles.instanceMatrix.needsUpdate = true;
-    for (const [id, o] of sights) { stand(o.g, ...spot(id), R + rise(...spot(id)) - .01); o.g.rotateX((lean - 50 * RAD) * .8); o.k = Math.min(1, o.k + dt * 1.6); const e = 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2; o.g.scale.setScalar(Math.max(.0001, e * Math.min(.62, Math.max(.1, Math.min(extent(id) * .06, unitNow * 60))))) }
+    const pole = Math.min(.9, unitNow * (phone ? 19 : 25)); planted.forEach((id, i) => { let q = tall.get(id)!; if (q < 1) tall.set(id, q = Math.min(1, q + dt * 1.6)); const e = 1 + 2.7 * (q - 1) ** 3 + 1.7 * (q - 1) ** 2, [a, b] = spot(id), off = hasPlace(id) ? unitNow * (phone ? 34 : 46) / R / RAD / Math.cos(b * RAD) : 0; stand(dummy, a - off, b, R + rise(a, b)); dummy.rotateX(lean - 62 * RAD); dummy.scale.setScalar(Math.max(.0001, pole * e)); dummy.updateMatrix(); cloths.setMatrixAt(i, dummy.matrix); poles.setMatrixAt(i, dummy.matrix) }); if (planted.length) cloths.instanceMatrix.needsUpdate = poles.instanceMatrix.needsUpdate = true;
+    // While the map is explored, famous places appear near the point one looks at.
+    if (browse && (seek -= dt) < 0) { seek = .35; if (eye.d - R < 13) for (const id of play) if (hasPlace(id) && !sights.has(id)) { const [a, b] = spot(id); if (Math.hypot(wrap(a - eye.lon) * Math.cos(b * RAD), b - eye.lat) < 9 + (eye.d - R) * 3) { stands(id); break } } }
+    for (const [id, o] of sights) { stand(o.g, ...spot(id), R + rise(...spot(id)) - .01); o.g.rotateX((lean - 50 * RAD) * .8); if (o.g.children.length) o.k = Math.min(1, o.k + dt * 1.6); const e = 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2; o.g.scale.setScalar(Math.max(.0001, e * Math.min(.62, Math.max(.1, Math.min(extent(id) * .06, unitNow * 60))))) }
     for (const c of storms.values()) c.children.forEach((o, i) => { o.position.y += Math.sin(t * 2 + i) * .0015 });
     (chosen.m.material as THREE.MeshBasicMaterial).opacity = .75 + Math.sin(t * 4) * .25;
     if (burst < 2.2) { burst += dt; bits.visible = burst < 2.2; const z = Math.min(1, (eye.d - R) * .08); fly.forEach((f, i) => { f.v.y -= dt * 5 * z; f.p.addScaledVector(f.v, dt); m4.compose(f.p, q4.setFromEuler(new THREE.Euler(t * 5 + i, t * 3 + i, 0)), one.setScalar(z * 1.5)); bits.setMatrixAt(i, m4) }); bits.instanceMatrix.needsUpdate = true }
@@ -222,7 +225,7 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
     paint(p: Paint) {
       const fresh = Object.keys(p.open).filter(k => shown[k] !== p.open[k]), all = Object.keys(p.open).length > 60; shown = { ...p.open }; names = p.names;
       if (fresh.length > 8) whole(); else if (fresh.length) { fresh.forEach(country1); wet(); map.needsUpdate = true }
-      if (!all || fresh.length === 1) for (const k of fresh) plant(k, fresh.length > 1); pinColor(); if (pins.instanceColor) pins.instanceColor.needsUpdate = true;
+      browse = all && fresh.length > 1 || browse; if (!all || fresh.length === 1) for (const k of fresh) plant(k, fresh.length > 1); pinColor(); if (pins.instanceColor) pins.instanceColor.needsUpdate = true;
     },
     overview() { const back2 = free ? zoom : Math.max(zoom, .3); free = true; follow = false; raise = .02; focus = ''; chosen.set(''); zoom = back2; clamp() },
     go(part: string) { free = true; follow = false; [want.lon, want.lat, zoom] = VIEW[part] },

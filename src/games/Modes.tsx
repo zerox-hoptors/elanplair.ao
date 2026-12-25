@@ -10,6 +10,6 @@ const Card = ({ id, name, text, is3d, pick }: { id: string; name: string; text: 
 /** The menu of games: pick a group, then a game. */
 export const Modes = ({ pick }: { pick: (id: string) => void }) => {
   const [g, setG] = useState('');
-  return <><div className="chips" role="group" aria-label="Ойын түрі">{[['', 'Бәрі'], ...GROUPS].map(([v, name]) => <button type="button" key={v} className="chip" aria-pressed={g === v} onClick={() => setG(v)}>{name}<i>{MODES.filter(m => !v || m.group === v).length}</i></button>)}</div>
-    {GROUPS.filter(x => !g || x[0] === g).map(([k, title]) => <section key={k} className="modeset"><h3>{title}</h3><div className="modes">{MODES.filter(m => m.group === k).map(m => <Card key={m.id} {...m} pick={pick} />)}</div></section>)}</>;
+  return <><div className="chips" role="group" aria-label="Ойын түрі">{[['', 'Бәрі'], GROUPS[0], ['2d', '2D ойындар'], ...GROUPS.slice(1)].map(([v, name]) => <button type="button" key={v} className="chip" aria-pressed={g === v} onClick={() => setG(v)}>{name}<i>{MODES.filter(m => !v || (v === '2d' ? !m.is3d : m.group === v)).length}</i></button>)}</div>
+    {GROUPS.filter(x => !g || (g === '2d' ? x[0] !== '3d' : x[0] === g)).map(([k, title]) => <section key={k} className="modeset"><h3>{title}</h3><div className="modes">{MODES.filter(m => m.group === k).map(m => <Card key={m.id} {...m} pick={pick} />)}</div></section>)}</>;
 };

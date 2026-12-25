@@ -134,7 +134,7 @@ export async function make(env, b) {
 hours қосындысы дәл ${hours}; жол саны ${hours}-ден аспасын${hours > 45 ? ', 45 жолдан артық жазба' : ''}. ${b.grade >= 5 ? 'Әр бөлім соңында «… бөлімі бойынша БЖБ» (сабақтың тақырыбымен бірге), тоқсан соңында «ТЖБ» жолы болсын.' : b.grade >= 2 ? 'Тоқсан соңында «Аралық бағалау» жолы болсын.' : ''} Оқу мақсатының кодын тек берілген мәтінде болса жаз, өзің ойдан шығарма.`, r => normalizeQuarter(r, hours), deadline);
     return { data: a.data };
   }
-  const t = TOOLS[b.tool], a = await structured(env, start + t.prompt(b), r => t.check(r, b), deadline);
+  const t = TOOLS[b.tool], a = await structured(env, start + t.prompt(b), r => t.check(r, b), deadline, { quick: b.tool === 'topics' });
   return { data: a.data };
 }
 

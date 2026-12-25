@@ -1,10 +1,35 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 
 export type User = { id: string; email: string; name: string; role: 'admin' | 'teacher' | 'student'; school: string; subject: string; photo: string };
 export type Material = { id: string; title: string; grade: number; subject: string; kind: string; content: string; published: 0 | 1 | 2; created: number; author?: string; mine?: number };
 export type Status = { db: boolean; ai: boolean; admin: boolean };
 
+/** What the AI has written so far, shown while the teacher waits. */
+let words = ''; const readers = new Set<() => void>();
+const write = (s: string) => { words = s; readers.forEach(f => f()) };
+export const useWords = () => useSyncExternalStore(f => { readers.add(f); return () => { readers.delete(f) } }, () => words);
+const LIVE = ['generate', 'make', 'chat'], LINES = 'application/x-ndjson';
+/** Reads an answer that arrives line by line. */
+async function follow(r: Response) {
+  const from = r.body!.getReader(), dec = new TextDecoder(); let rest = '', text = '';
+  for (;;) {
+    const { value, done } = await from.read(); rest += done ? dec.decode() + '\n' : dec.decode(value, { stream: true });
+    const lines = rest.split('\n'); rest = lines.pop()!; let changed = false;
+    for (const l of lines) if (l) { const x = JSON.parse(l) as { t?: string; r?: 1; status?: number; data?: unknown }; if (x.status) return { ok: x.status < 400, status: x.status, data: x.data as { error?: string } }; if (x.r) text = ''; if (x.t) text += x.t; changed = true }
+    if (changed) write(text);
+    if (done) return { ok: false, status: 504, data: null };
+  }
+}
 export async function call<T = { ok: true }>(method: string, path: string, body?: unknown, limit = 0): Promise<T> {
+  if (method === 'POST' && LIVE.includes(path)) {
+    write('');
+    try {
+      const r = await fetch('/api/' + path, { method, headers: { 'Content-Type': 'application/json', Accept: LINES }, body: JSON.stringify(body) }).catch(() => { throw Error('Интернет байланысы жоқ. Қосылымды тексеріңіз.') });
+      const a = r.headers.get('content-type')?.includes(LINES) ? await follow(r).catch(() => ({ ok: false, status: 504, data: null })) : { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
+      if (!a.ok) throw Error(a.data?.error || (a.status === 504 ? 'ЖИ жауабы тым ұзаққа созылды. Қайталап көріңіз.' : 'Сервер жауап бермеді. Қайталап көріңіз.'));
+      return a.data as T;
+    } finally { write('') }
+  }
   let r: Response;
   try { r = await fetch('/api/' + path, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, signal: limit ? AbortSignal.timeout(limit) : undefined }) }
   catch { throw Error('Интернет байланысы жоқ. Қосылымды тексеріңіз.') }

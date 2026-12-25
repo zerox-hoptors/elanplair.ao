@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
-import { SUBJECTS } from './api';
+import { SUBJECTS, useWords } from './api';
 
 /** A narrow strip of the quilt. */
 export const Ornament = () => <span className="ornament" aria-hidden="true" />;
@@ -24,4 +24,19 @@ export function Modal({ title, close, children }: { title: string; close: () => 
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => { ref.current?.showModal() }, []);
   return <dialog ref={ref} onClose={close} onMouseDown={e => { if (e.target === ref.current) ref.current?.close() }}><div className="modal"><header><h2>{title}</h2><button className="icon" aria-label="Жабу" onClick={() => ref.current?.close()}><X size={20} /></button></header>{children}</div></dialog>;
+}
+
+/** Turns the raw answer (JSON or Markdown) into readable lines. */
+export function glimpse(raw: string) {
+  const json = /^\s*(```(json)?\s*)?[{[]/.test(raw), open = (s: string) => s.replace(/\\u([0-9a-f]{4})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))).replace(/\\[nrt]/g, ' ').replace(/\\(.)/g, '$1').replace(/\\$/, '');
+  if (json) return [...raw.matchAll(/"((?:[^"\\]|\\.)*)("(\s*:)?|$)/g)].filter(m => !m[3] && (m[2] || /:\s*$/.test(raw.slice(0, m.index))) && /[\p{L}\d]/u.test(m[1]) && !/^[a-z]+$/.test(m[1])).map(m => open(m[1]).trim()).filter(Boolean);
+  return raw.split('\n').map(l => l.replace(/^[\s#>*-]+|\*\*|^\s*\|?[-:| ]+\|?\s*$/g, '').replace(/<br\s*\/?>/g, ' ').replace(/\s*\|\s*/g, '  ').trim()).filter(Boolean);
+}
+/** The document appears while the AI is still writing it. */
+export function Writing({ busy }: { busy: boolean }) {
+  const raw = useWords(), box = useRef<HTMLDivElement>(null), lines = useMemo(() => busy ? glimpse(raw) : [], [raw, busy]);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight }, [lines]);
+  const top = useRef<HTMLDivElement>(null); useEffect(() => { if (busy) top.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [busy, lines.length > 0]);
+  if (!busy) return null;
+  return <div className="writing full" ref={top}><p role="status"><Loader2 className="turn" size={18} />{lines.length ? 'ЖИ жазып жатыр' : 'ЖИ ойланып жатыр'}</p><div ref={box} aria-hidden="true">{lines.slice(-60).map((l, i, a) => <span key={lines.length - a.length + i}>{l}</span>)}</div></div>;
 }

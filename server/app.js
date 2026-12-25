@@ -1,4 +1,4 @@
-import { aiReady, chat, generateMaterial, generateImage, AIError } from './ai.js';
+import { aiReady, chat, generateMaterial, generateImage, listen, AIError } from './ai.js';
 import { isTool, make, song, speech } from './media.js';
 import { livePupil, liveTeacher } from './live.js';
 import { questPupil, questTeacher } from './quest.js';
@@ -21,6 +21,20 @@ function equal(a, b) {
 }
 const json = (v, status = 200, headers = {}) => new Response(JSON.stringify(v), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const err = (error, status = 400) => json({ error }, status);
+const LINES = 'application/x-ndjson';
+/** Sends the words while they are being written: one JSON object a line, the last one carries the finished answer. */
+function flowing(answer) {
+  let on = true;
+  return new Response(new ReadableStream({
+    async start(c) {
+      const send = x => { if (on) c.enqueue(enc.encode(JSON.stringify(x) + '\n')) };
+      send({ on: 1 });
+      const r = await listen(send, answer).catch(e => { console.error('API error:', e?.stack || e); return err('Сервер қатесі. Қайталап көріңіз.', 500) });
+      send({ status: r.status, data: await r.json() }); if (on) c.close();
+    },
+    cancel() { on = false },
+  }), { headers: { 'Content-Type': LINES + '; charset=utf-8', 'Cache-Control': 'no-store, no-transform', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' } });
+}
 const cut = (v, n) => String(v ?? '').trim().slice(0, n);
 const isEmail = s => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const PHOTO = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -211,7 +225,7 @@ export async function api(req, env, db) {
   if (method === 'POST' && ['/api/generate', '/api/image', '/api/chat', '/api/make', '/api/speech', '/api/song'].includes(path)) {
     // A comic or a video lesson alone needs about ten pictures and voices.
     if (aiReady(env) && !await allow('ai:' + user.id, 200, 3_600_000)) return err('Сағатына 200 сұраныс шегіне жеттіңіз. Кейінірек қайталаңыз.', 429);
-    try {
+    const answer = async () => { try {
       if (path === '/api/chat') {
         const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', text: cut(m?.text, 4000) })).filter(m => m.text);
         if (messages.at(-1)?.role !== 'user') return err('Сұрағыңызды жазыңыз.');
@@ -239,7 +253,8 @@ export async function api(req, env, db) {
         ...input, kind: cut(body.kind, 60) || 'ҚМЖ', sub: cut(body.sub, 80), teacher: cut(body.teacher, 150), school: cut(body.school, 150), date: cut(body.date, 40),
         level: cut(body.level, 20), source: cut(body.source, 8000), minutes: body.minutes, points: body.points, slides: body.slides,
       }));
-    } catch (e) { if (e instanceof AIError) return err(e.message, e.status); throw e }
+    } catch (e) { if (e instanceof AIError) return err(e.message, e.status); throw e } };
+    return (req.headers.get('accept') || '').includes(LINES) ? flowing(answer) : answer();
   }
   return err('Табылмады.', 404);
 }

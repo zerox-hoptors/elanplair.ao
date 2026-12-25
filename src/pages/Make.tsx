@@ -9,7 +9,7 @@ import { TOOLS, type Tool } from '../media/kinds';
 import { atom, ELEMENTS, LIBRARY, type Model, type Part } from '../media/models';
 import { steady } from '../media/steady';
 import type { Viewer } from '../media/viewer';
-import { Field, Grades, Modal, Note, Spin, Subjects } from '../ui';
+import { Field, Grades, Modal, Note, Spin, Subjects, Writing } from '../ui';
 
 type Panel = { image: string; caption: string; lines: { who: string; text: string }[]; photo?: string };
 type Story = { title: string; style: 'comic' | 'book'; hero: string; panels: Panel[]; moral: string; questions: string[] };
@@ -55,7 +55,7 @@ function Create({ tool }: { tool: Tool }) {
       {info.style && <Field label={info.style[0]}><select value={f.style} onChange={e => put({ style: e.target.value })}>{info.style[1].map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></Field>}{info.count && <Field label={info.count[0]}><select value={f.count} onChange={e => put({ count: +e.target.value })}>{info.count[1].map(x => <option key={x}>{x}</option>)}</select></Field>}
       <div className="full"><Field label="Оқу мақсаты мен сабақ мақсаты"><textarea rows={2} maxLength={1500} value={f.objective} onChange={e => put({ objective: e.target.value })} /></Field></div>
       <details className="full"><summary>Қосымша: сабақ мәтіні мен тілек</summary><Field label="Сабақ мәтіні" hint="Қойсаңыз, ЖИ соған сүйенеді."><textarea rows={4} maxLength={15000} value={f.source} onChange={e => put({ source: e.target.value })} /></Field><Field label="Қосымша тілек"><textarea rows={2} maxLength={1000} value={f.notes} onChange={e => put({ notes: e.target.value })} /></Field></details>
-      {error && <Note bad>{error}</Note>}<div className="row full"><button className="btn" disabled={busy || !status.ai}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? `Дайындалуда… ${sec} с` : 'ЖИ-мен жасау'}</button>{!status.ai && <span>ЖИ кілті қосылмаған.</span>}</div></form>
+      {error && <Note bad>{error}</Note>}<div className="row full"><button className="btn" disabled={busy || !status.ai}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? `Дайындалуда… ${sec} с` : 'ЖИ-мен жасау'}</button>{!status.ai && <span>ЖИ кілті қосылмаған.</span>}</div><Writing busy={busy} /></form>
     {tool === 'model' && <><h2 className="libh">Дайын модельдер</h2><p className="sub">ЖИ-сіз бірден ашылады.</p><ul className="lib">{LIBRARY.map(m => <li key={m.id}><button onClick={async () => { try { const x = m.make(); go('make/model/' + await store(x, x.title)) } catch (e) { toast((e as Error).message, true) } }}><Box size={22} />{m.name}</button></li>)}</ul></>}</>;
 }
 
@@ -89,7 +89,7 @@ function Result({ tool, id }: { tool: Tool; id: string }) {
       const r = await steady(() => call<{ image: string }>('POST', 'image', { topic: j.prompt.slice(0, 780), style: info.paint }), setWait, () => alive.current && !stop), jpg = await shrink(await (await fetch(r.image)).blob(), 1100, .84), p = await call<{ id: string }>('POST', 'photos', { data: jpg, name: `${now.current!.title} ${j.i + 1}` });
       show(j.put(now.current!, 'photo:' + p.id)); await keep(); setLeft(n => n - 1);
     } catch (e) { stop = (e as Error).message } };
-    await Promise.all([work(), work()]); if (alive.current) setLeft(0); if (stop) toast('Сурет салынбады: ' + stop, true);
+    await Promise.all([work(), work(), work()]); if (alive.current) setLeft(0); if (stop) toast('Сурет салынбады: ' + stop, true);
   };
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, []);
   useEffect(() => { if (!data) return; try { show(JSON.parse(data.material.content)) } catch { toast('Файл бүлінген.', true); return } if (fresh.delete(id) && status.ai && slots(tool, now.current!).length) void paint() }, [data]);
@@ -152,7 +152,9 @@ function VideoView({ d, kit }: { d: Film; kit: Kit }) {
   const reel = useMemo<Reel>(() => ({ title: d.title, scenes: d.scenes, pictures: pics, voices }), [d, pics, voices]), have = voices.filter(Boolean).length;
   const speak = async () => {
     const out: (AudioBuffer | null)[] = have === d.scenes.length ? [] : [...voices];
-    try { for (let i = 0; i < d.scenes.length; i++) { setLeft(d.scenes.length - i); if (out[i]) continue; const r = await steady(() => call<{ audio: string }>('POST', 'speech', { text: d.scenes[i].say, voice: who }), setWait, () => alive.current); if (!alive.current) return; out[i] = await decode(r.audio); setVoices(Array.from({ length: d.scenes.length }, (_, k) => out[k] || null)) } toast('Дауыс дайын') } catch (e) { toast('Дауыс шықпады: ' + (e as Error).message + ' Видео субтитрмен де істейді.', true) }
+    const jobs = d.scenes.map((_, i) => i).filter(i => !out[i]); setLeft(jobs.length);
+    const work = async () => { for (let i = jobs.shift(); i !== undefined; i = jobs.shift()) { const r = await steady(() => call<{ audio: string }>('POST', 'speech', { text: d.scenes[i].say, voice: who }), setWait, () => alive.current); if (!alive.current) return; out[i] = await decode(r.audio); setVoices(Array.from({ length: d.scenes.length }, (_, k) => out[k] || null)); setLeft(n => n - 1) } };
+    try { await Promise.all([work(), work(), work()]); if (alive.current) toast('Дауыс дайын') } catch (e) { toast('Дауыс шықпады: ' + (e as Error).message + ' Видео субтитрмен де істейді.', true) }
     setLeft(0);
   };
   return <>{kit.tools()}<Screen reel={reel} music={music} name={d.title} busy={left > 0} extra={<><select aria-label="Диктор" value={who} onChange={e => setWho(e.target.value)}><option value="woman">Әйел дауысы</option><option value="man">Ер дауысы</option></select><button className="btn plain" disabled={left > 0 || !status.ai} onClick={speak}>{left ? <Loader2 className="turn" size={18} /> : <Mic size={18} />}{left ? `Дауыс жазылуда, қалғаны ${left}` : have ? 'Дауысын жаңарту' : 'Дауыс қосу'}</button><label className="tick"><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)} />Фондық әуен</label></>} />

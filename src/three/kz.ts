@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GRID, LAKES, REGIONS, RELIEF, RIVERS } from '../kz/map';
 import { PLACES } from '../kz/info';
 import { createEagle } from './animals';
-import { SIGHTS } from './sights';
+import { place } from './places';
 import type { MapOn, MapScene, Paint } from './mapscene';
 import soil from '../assets/tex/soil.webp?url';
 import { createStage, mat, mesh, stuff } from './stage';
@@ -142,8 +142,9 @@ export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
   const drop = (o: THREE.Object3D) => { s.scene.remove(o); o.traverse(q => { const m = q as THREE.Mesh; m.geometry?.dispose(); for (const w of m.material ? [m.material].flat() : []) w.dispose() }) };
   const showSight = (k: string, now = false) => {
     if (sights.has(k)) return;
-    const q = SIGHTS[k](), [a, b] = spot(k); q.position.set(a, heightAt(a, b) - .04, b); q.traverse(o => { o.castShadow = true });
-    const size = CITY.includes(k) ? .62 : .95; q.userData.size = size; q.scale.setScalar(now ? size : .001); s.scene.add(q); sights.set(k, { g: q, k: now ? 1 : 0 });
+    const q = place(k, s.scene), [a, b] = spot(k), size = CITY.includes(k) ? .62 : .95, low = heightAt(a, b); let top = low; for (let i = 0; i < 24; i++) top = Math.max(top, heightAt(a + Math.sin(i) * size * (i % 2 ? 1 : .6), b + Math.cos(i) * size * (i % 2 ? .8 : .5)));
+    q.position.set(a, Math.min(top, low + .22), b); // the foundation covers the ground it stands on
+    q.userData.size = size; q.scale.setScalar(now ? size : .001); s.scene.add(q); sights.set(k, { g: q, k: now ? 1 : 0 });
     const pin = pins.get(k); if (pin) pin.visible = false;
   };
   const cloud = (k: string, yes: boolean) => {
@@ -176,9 +177,10 @@ export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
     const k = 1 - Math.exp(-dt * (calm ? 30 : 3.2)); eye.x += (want.x - eye.x) * k; eye.z += (want.z - eye.z) * k; eye.d += ((free ? wide() * zoom : want.d) - eye.d) * k; lift += (raise - lift) * k;
     // The view is moved up while the answers cover the lower part.
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1; s.camera.setViewOffset(w, h, 0, h * lift, w, h);
-    s.camera.position.set(eye.x, eye.d * .86, eye.z + eye.d * .51); s.camera.lookAt(eye.x, 0, eye.z);
+    // Close to the ground the camera leans, so that buildings are seen from the front.
+    const q = Math.min(1, Math.max(0, (27 - eye.d) / 16)), tilt = 1.036 - .3 * q * q * (3 - 2 * q); s.camera.position.set(eye.x, eye.d * Math.sin(tilt), eye.z + eye.d * Math.cos(tilt)); s.camera.lookAt(eye.x, 0, eye.z);
     const unit = 2 * eye.d * Math.tan(19 * Math.PI / 180) / h, letter = Math.min(Math.max(.6, 13.5 * unit), 27 * unit); for (const o of tags.values()) o.scale.set(o.userData.w * letter * o.userData.k, o.userData.h * letter * o.userData.k, 1);
-    for (const o of sights.values()) if (o.k < 1) { o.k = Math.min(1, o.k + dt * 1.6); const e = 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2; o.g.scale.setScalar(Math.max(.001, e * o.g.userData.size)) }
+    for (const o of sights.values()) if (o.k < 1 && o.g.children.length) { o.k = Math.min(1, o.k + dt * 1.6); const e = 1 + 2.7 * (o.k - 1) ** 3 + 1.7 * (o.k - 1) ** 2; o.g.scale.setScalar(Math.max(.001, e * o.g.userData.size)) }
     for (const [n, p] of pins) p.position.y = heightAt(...spot(n)) + Math.abs(Math.sin(t * 2)) * .12;
     for (const c of clouds.values()) c.rotation.y = Math.sin(t * .6) * .3;
     (chosen.m.material as THREE.MeshBasicMaterial).opacity = .75 + Math.sin(t * 4) * .25;
@@ -188,7 +190,7 @@ export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
   // ---- drag to move, wheel or two fingers to zoom, tap to choose
   const ray = new THREE.Raycaster(), flat = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.15), hit = new THREE.Vector3(), touch = new Map<number, P>(); let moved = 0, pinch = 0, lastHover = '';
   const under2 = (e: { clientX: number; clientY: number }) => { const r = canvas.getBoundingClientRect(); ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2), s.camera); return ray.ray.intersectPlane(flat, hit) ? regionAt(hit.x, hit.z) : '' };
-  const clamp = () => { want.x = Math.min(22, Math.max(-22, want.x)); want.z = Math.min(12, Math.max(-11, want.z)); zoom = Math.min(1.15, Math.max(.3, zoom)) };
+  const clamp = () => { want.x = Math.min(22, Math.max(-22, want.x)); want.z = Math.min(12, Math.max(-11, want.z)); zoom = Math.min(1.15, Math.max(.16, zoom)) };
   const down = (e: PointerEvent) => { touch.set(e.pointerId, [e.clientX, e.clientY]); if (touch.size === 1) moved = 0; canvas.setPointerCapture?.(e.pointerId) };
   const move = (e: PointerEvent) => {
     const p = touch.get(e.pointerId);
