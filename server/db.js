@@ -26,10 +26,9 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS orders_user_idx ON orders(user_id, created)',
   'CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status, sent)',
   'CREATE TABLE IF NOT EXISTS access (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, grade INTEGER NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(user_id, grade))',
-  'CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY, grade INTEGER NOT NULL,topic TEXT NOT NULL, content TEXT NOT NULL, model TEXT NOT NULL, created INTEGER NOT NULL)',
-  'CREATE INDEX IF NOT EXISTS lessons_grade_idx ON lessons(grade)',
-  "CREATE TABLE IF NOT EXISTS lesson_notes (id TEXT PRIMARY KEY, lesson TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS boards (token TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, step INTEGER NOT NULL, total INTEGER NOT NULL, open INTEGER NOT NULL DEFAULT 0, say TEXT NOT NULL DEFAULT '{}', phone INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)",
+  'CREATE TABLE IF NOT EXISTS ubt (id TEXT PRIMARY KEY, content TEXT NOT NULL, created INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS ubt_results (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, pair TEXT NOT NULL, variant INTEGER NOT NULL, score INTEGER NOT NULL, total INTEGER NOT NULL, detail TEXT NOT NULL, created INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS ubt_results_idx ON ubt_results(user_id, created)',
   'CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id)',
   'CREATE INDEX IF NOT EXISTS materials_owner_idx ON materials(owner)',
   'CREATE INDEX IF NOT EXISTS attachments_owner_idx ON attachments(owner)',
@@ -40,7 +39,7 @@ export async function openDb(url, authToken) {
   // A whole class asks at once; the default of 20 parallel queries made pupils queue.
   const client = createClient({ url, authToken, concurrency: 100 });
   // Every new server instance starts here, so a ready database costs one short question.
-  try { await client.execute('SELECT auto,next,(SELECT done FROM quest_tasks LIMIT 1),(SELECT until FROM access LIMIT 1),(SELECT step FROM boards LIMIT 1) FROM live LIMIT 0') } catch {
+  try { await client.execute('SELECT auto,next,(SELECT done FROM quest_tasks LIMIT 1),(SELECT until FROM access LIMIT 1),(SELECT id FROM ubt LIMIT 1),(SELECT score FROM ubt_results LIMIT 1) FROM live LIMIT 0') } catch {
     await client.batch(SCHEMA, 'write');
     // Databases made before these columns existed.
     for (const c of ['auto', 'next']) try { await client.execute(`ALTER TABLE live ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`) } catch (e) { if (!/duplicate column/i.test(e?.message || '')) throw e }

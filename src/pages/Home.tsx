@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { Play, Trash2 } from 'lucide-react';
 import { call, date, GAME, useApp, useLoad, type Material } from '../api';
 import { link, toolOf } from '../media/kinds';
+import lensPic from '../assets/lab/ohm.webp';
 import questArt from '../assets/quest.webp';
 import { Chips, More, Note, plain, Spin, Subjects } from '../ui';
 import { Finder } from './Tools2';
@@ -22,7 +23,8 @@ function MyQuilt({ list }: { list: Material[] }) {
     <p aria-live="polite">{at ? <><b>{at.title}</b> {at.kind === GAME ? 'Ойын' : at.kind}, {at.grade}-сынып</> : <><b>Менің көрпем: {list.length} шаршы</b> Әр материал бір шаршы болып тігіледі. Басып ашыңыз.</>}</p></section>;
 }
 const START: [string, string, string, string, string?][] = [['ҚМЖ', '№130 бұйрық нысаны', 'studio/ҚМЖ', 'pic', art('plan')], ['БЖБ', 'Бөлім бойынша, 7–20 балл', 'studio/БЖБ', 'pic', art('test')], ['ТЖБ', 'Тоқсандық, 25 не 30 балл', 'studio/ТЖБ', 'pic', art('exam')], ['Презентация', 'Слайдтар, PowerPoint', 'studio/Презентация', 'pic', art('pres')],
-  ['Ойындар', `${MODES.length} ойын, тақтада ойналады`, 'games', 'pic', ART3D.race], ['Тірі жарыс', 'Оқушылар телефоннан кіреді', 'games/live', 'pic', ART3D.space], ['3D квест', 'Топтар бөлмеден қашып шығады', 'games/quest', 'pic', questArt], ['Барлық құрал', 'Комикс, бейнедәріс, КТЖ, 3D модель', 'ai', 'pic', art('robot')]];
+  ['Ойындар', `${MODES.length} ойын, тақтада ойналады`, 'games', 'pic', ART3D.race], ['Тірі жарыс', 'Оқушылар телефоннан кіреді', 'games/live', 'pic', ART3D.space], ['3D квест', 'Топтар бөлмеден қашып шығады', 'games/quest', 'pic', questArt], ['Барлық құрал', 'Комикс, бейнедәріс, КТЖ, 3D модель', 'ai', 'pic', art('robot')],
+  ['3D зертхана', 'Тәжірибе, өлшеу, есеп', 'labs', 'pic', lensPic], ['ҰБТ сынағы', '120 тапсырма, 140 балл', 'ubt', 'pic', art('books')], ['Олимпиада', '1–11-сынып жинақтары', 'olymp', 'pic', subjectArt('Математика')], ['ЖИ көмекші', 'Сұрағыңызға бірден жауап', 'chat', 'pic', subjectArt('Информатика')]];
 const drop = async (m: Material, done: () => void, toast: (s: string, bad?: boolean) => void) => { if (!confirm(`«${m.title}» өшірілсін бе? Қайтару мүмкін емес.`)) return; try { await call('DELETE', 'materials', { id: m.id }); toast('Материал өшірілді'); done() } catch (e) { toast((e as Error).message, true) } };
 export function Dashboard() {
   const { user, status, toast } = useApp(), { data, error, reload } = useLoad<{ materials: Material[] }>('materials'), list = data?.materials || [];

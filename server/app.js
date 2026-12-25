@@ -3,7 +3,7 @@ import { isTool, make, song, speech } from './media.js';
 import { livePupil, liveTeacher } from './live.js';
 import { questPupil, questTeacher } from './quest.js';
 import { payAdmin, payTeacher } from './pay.js';
-import { lessonsOpen, lessonsTeacher, remote } from './lessons.js';
+import { extraOpen, extraUser } from './extra.js';
 
 const COOKIE = 'elainplair_session', WEEK = 604_800_000, GAME = 'Ойын жинағы';
 // Pupils may open these by link; everything they need is inside the material itself.
@@ -115,7 +115,7 @@ export async function api(req, env, db) {
   const visit = { db, method, path, body, token: cut(req.headers.get('x-player'), 60), ip, allow }, pupil = await livePupil(visit) || await questPupil(visit);
   if (pupil) return json(pupil.body, pupil.status);
 
-  const free = await remote({ db, method, path, body, q }) || await lessonsOpen({ db, method, path, q, user });
+  const free = await extraOpen({ db, method, path, q, user });
   if (free) return json(free.body, free.status);
 
   if (!user) return err('Алдымен аккаунтқа кіріңіз.', 401);
@@ -123,9 +123,10 @@ export async function api(req, env, db) {
   const live = user.role === 'student' ? null : await liveTeacher({ db, method, path, body, q, user }) || await questTeacher({ db, method, path, body, q, user });
   if (live) return json(live.body, live.status);
 
-  if (at('POST', 'lesson') && (req.headers.get('accept') || '').includes(LINES)) return flowing(async () => { const r = await lessonsTeacher({ env, db, method, path, body, q, user, allow }); return json(r.body, r.status) });
-  const lesson = await lessonsTeacher({ env, db, method, path, body, q, user, allow });
-  if (lesson) return json(lesson.body, lesson.status);
+  const more = () => extraUser({ env, db, method, path, body, q, user, allow });
+  if (at('POST', 'ubt') && (req.headers.get('accept') || '').includes(LINES)) return flowing(async () => { const r = await more(); return json(r.body, r.status) });
+  const extra = await more();
+  if (extra) return json(extra.body, extra.status);
   const paid = await payTeacher({ db, method, path, body, q, user, allow });
   if (paid) return json(paid.body, paid.status);
 
@@ -164,7 +165,7 @@ export async function api(req, env, db) {
     if (at('DELETE', 'users')) {
       const id = cut(body.id, 60);
       if (id === user.id) return err('Өз аккаунтыңызды өшіруге болмайды.');
-      await db.batch([...['live_answers', 'live_players'].map(t => [`DELETE FROM ${t} WHERE game IN (SELECT id FROM live WHERE owner=?)`, id]), ...[['boards', 'owner'], ['lesson_notes', 'user_id'], ['orders', 'user_id'], ['access', 'user_id'], ['live', 'owner'], ['sessions', 'user_id'], ['profiles', 'user_id'], ['attachments', 'owner'], ['materials', 'owner'], ['users', 'id']].map(([t, c]) => [`DELETE FROM ${t} WHERE ${c}=?`, id])]);
+      await db.batch([...['live_answers', 'live_players'].map(t => [`DELETE FROM ${t} WHERE game IN (SELECT id FROM live WHERE owner=?)`, id]), ...[['ubt_results', 'user_id'], ['orders', 'user_id'], ['access', 'user_id'], ['live', 'owner'], ['sessions', 'user_id'], ['profiles', 'user_id'], ['attachments', 'owner'], ['materials', 'owner'], ['users', 'id']].map(([t, c]) => [`DELETE FROM ${t} WHERE ${c}=?`, id])]);
       return json({ ok: true });
     }
     if (at('POST', 'users') || at('PATCH', 'users')) {

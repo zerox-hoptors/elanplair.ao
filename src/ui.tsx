@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
-import { SUBJECTS, useWords } from './api';
+import { SUBJECTS, useApp, useWords } from './api';
 
 /** A narrow strip of the quilt. */
 export const Ornament = () => <span className="ornament" aria-hidden="true" />;
@@ -40,3 +40,5 @@ export function Writing({ busy }: { busy: boolean }) {
   if (!busy) return null;
   return <div className="writing full" ref={top}><p role="status"><Loader2 className="turn" size={18} />{lines.length ? 'ЖИ жазып жатыр' : 'ЖИ ойланып жатыр'}</p><div ref={box} aria-hidden="true">{lines.slice(-60).map((l, i, a) => <span key={lines.length - a.length + i}>{l}</span>)}</div></div>;
 }
+/** The page around the open sections for someone without an account. */
+export const Open = ({ children }: { children: ReactNode }) => { const { user } = useApp(); return <div className="arena"><header><a href="#/"><Logo /></a><a className="btn" href={user ? '#/app' : '#/login'}>{user ? 'Кабинет' : 'Кіру'}</a></header><main className="work">{children}</main></div> };
