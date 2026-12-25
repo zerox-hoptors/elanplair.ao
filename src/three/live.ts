@@ -1,7 +1,7 @@
 // 3D parts of the live quiz: the leaders' race between questions and the podium.
 import * as THREE from 'three';
 import { createHorse } from './animals';
-import { createStage, mat, mesh, yurt } from './stage';
+import { createStage, mesh, stuff, yurt } from './stage';
 
 const LOOKS = [[0x8a4522, 0x1f1210, 0xc8262f], [0xe9dcc6, 0xb99f80, 0x1466b8], [0x3a221a, 0x140c0a, 0x2c7d3f], [0xc58a45, 0xf0dcb4, 0xe08a00], [0x6e6a70, 0x2a2830, 0x6a3fa0]];
 export function plate(text: string, height: number) {
@@ -27,7 +27,7 @@ export function baigeScene(canvas: HTMLCanvasElement, riders: Rider[]) {
     s.scene.add(h.root, n);
     return { ...r, h, n, z: back + i * gap, x: -r.from, phase: i * 1.7 };
   });
-  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(900, -back + 3.4).rotateX(-Math.PI / 2), mat(0xb8743c, { roughness: 1 }));
+  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(900, -back + 3.4).rotateX(-Math.PI / 2), stuff('soil', 0xc98a52, 4.2, { roughness: 1, world: true, bump: 2.4 }));
   dirt.position.set(300, .012, back / 2); dirt.receiveShadow = true; s.scene.add(dirt);
   s.clearGrass((_, z) => z < 1.8 && z > back - 1.8);
   const camp = Array.from({ length: 7 }, (_, i) => { const y = yurt(1 + (i % 3) * .15); y.position.set(i * 22, 0, back - 11 - (i % 3) * 5); s.scene.add(y); return y });
@@ -51,7 +51,7 @@ export function podiumScene(canvas: HTMLCanvasElement, names: string[]) {
   const s = createStage(canvas, { fov: 36 }), places = [[0, 1.9, 0xffd23e], [-3.7, 1.15, 0xd9dde2], [3.7, .7, 0xc9824a]];
   const top = names.slice(0, 3).map((name, i) => {
     const [x, h, color] = places[i], [coat, mane, chapan] = LOOKS[[1, 0, 2][i]], horse = createHorse({ coat, mane, chapan }), n = plate(name, .74);
-    s.scene.add(mesh(new THREE.CylinderGeometry(1.6, 1.75, h, 40), mat(0x00707f), x, h / 2), mesh(new THREE.CylinderGeometry(1.66, 1.66, .16, 40), mat(color, { roughness: .4 }), x, h));
+    s.scene.add(mesh(new THREE.CylinderGeometry(1.6, 1.75, h, 40), stuff('felt', 0x00808f, 1, { orna: 0xffd98a, ornaSize: .95 }), x, h / 2), mesh(new THREE.CylinderGeometry(1.66, 1.66, .16, 40), stuff('metal', color, .9, { metalness: .45, roughness: .3 }), x, h));
     horse.root.rotation.y = -.75; n.position.set(x, h + 3.2, 0); s.scene.add(horse.root, n);
     return { horse, n, x, h: h + .08, at: [2.6, 1.4, .3][i] };
   });

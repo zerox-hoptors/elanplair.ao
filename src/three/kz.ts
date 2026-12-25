@@ -4,6 +4,7 @@ import { GRID, LAKES, REGIONS, RELIEF, RIVERS } from '../kz/map';
 import { PLACES } from '../kz/info';
 import { createEagle } from './animals';
 import { SIGHTS } from './sights';
+import type { MapOn, MapScene, Paint } from './mapscene';
 import { createStage, mat, mesh } from './stage';
 
 type P = [number, number];
@@ -46,15 +47,15 @@ function paintLand() {
   A.putImageData(a, 0, 0); B.putImageData(b, 0, 0);
   return { live, pale };
 }
-export type Paint = { open: Record<string, number>; names: boolean };
-export type KzMap = ReturnType<typeof kzScene>;
-export function kzScene(canvas: HTMLCanvasElement, on: { pick(id: string): void; hover(id: string): void }) {
+
+
+export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
   const s = createStage(canvas, { fov: 38 }), phone = Math.min(screen.width, screen.height) < 700;
   s.back.children.forEach((o, i) => { o.visible = !i || o === s.ground });
   s.clearGrass(() => true);
   s.scene.fog = new THREE.Fog(0xcfeaf0, 85, 210);
   s.ground.position.y = BASE - .06;
-  (s.ground.material as THREE.MeshStandardMaterial).color.set(SEA);
+  s.ground.material = mat(SEA, { roughness: 1 });
 
   // ---- picture of the land, repainted when a region opens
   const W = phone ? 2048 : 2816, H = Math.round(W * GRID.z / GRID.x), sheet = canvasOf(W, H), x = sheet.getContext('2d')!, K = W / GRID.x / 2, land = paintLand();

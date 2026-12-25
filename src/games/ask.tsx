@@ -3,7 +3,7 @@ import { shuffle, type Question } from '../bank';
 import { beep } from './list';
 
 /** Four answers; `off` hides some of them (50:50). */
-export const Answers = ({ q, picked, choose, off = [] }: { q: Question; picked: number | null; choose: (i: number) => void; off?: number[] }) => <div className="answers">{q.options.map((o, i) => <button key={o} disabled={off.includes(i)} className={'a' + i + (off.includes(i) ? ' gone' : picked === null ? '' : i === q.answer ? ' right' : i === picked ? ' wrong' : ' dim')} onClick={() => picked === null && choose(i)}><b>{'ABCD'[i]}</b>{o}</button>)}</div>;
+export const Answers = ({ q, picked, choose, off = [], show }: { q: Question; picked: number | null; choose: (i: number) => void; off?: number[]; show?: (o: string) => ReactNode }) => <div className="answers">{q.options.map((o, i) => <button key={o} disabled={off.includes(i)} className={'a' + i + (off.includes(i) ? ' gone' : picked === null ? '' : i === q.answer ? ' right' : i === picked ? ' wrong' : ' dim')} onClick={() => picked === null && choose(i)}><b>{'ABCD'[i]}</b>{show ? show(o) : o}</button>)}</div>;
 /** One question with its explanation. `then` runs after the pupils have read it. */
 export function Ask({ q, head, then, off, extra, next = 'Келесі' }: { q: Question; head?: ReactNode; then: (ok: boolean) => void; off?: number[]; extra?: ReactNode; next?: string }) {
   const [picked, setPicked] = useState<number | null>(null), ok = picked === q.answer;

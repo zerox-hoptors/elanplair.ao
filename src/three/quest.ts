@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { createHorse } from './animals';
 import { plate } from './live';
-import { createStage, mat, mesh, yurt } from './stage';
+import { createStage, mat, mesh, stuff, yurt } from './stage';
 
 export function questRace(canvas: HTMLCanvasElement, teams: { name: string; color: string }[], rooms: number) {
   const s = createStage(canvas, { fov: 26 }), GAP = 6.4, L = rooms * GAP, many = teams.length > 3, row = many ? 1.9 : 2.1, deep = (teams.length - 1) * row, coats = [0x8a4522, 0xe9dcc6, 0x3a221a, 0xc58a45, 0x6e6a70], manes = [0x1f1210, 0xb99f80, 0x140c0a, 0xf0dcb4, 0x2a2830];
-  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(L + 9, deep + 3.4).rotateX(-Math.PI / 2), mat(0xb8743c, { roughness: 1 })); dirt.position.set(L / 2, .012, -deep / 2); dirt.receiveShadow = true; s.scene.add(dirt);
+  const dirt = new THREE.Mesh(new THREE.PlaneGeometry(L + 9, deep + 3.4).rotateX(-Math.PI / 2), stuff('soil', 0xc98a52, 4.2, { roughness: 1, world: true, bump: 2.4 })); dirt.position.set(L / 2, .012, -deep / 2); dirt.receiveShadow = true; s.scene.add(dirt);
   for (let i = 1; i <= rooms; i++) {
-    const g = new THREE.Group(), last = i === rooms, wood = mat(last ? 0xffd23e : 0x00707f), h = 3.5; g.position.set(i * GAP, 0, 0);
+    const g = new THREE.Group(), last = i === rooms, wood = stuff('wood', last ? 0xffd23e : 0x008a9c, .9), h = 3.5; g.position.set(i * GAP, 0, 0);
     for (const z of [1.5, -deep - 1.5]) g.add(mesh(new THREE.CylinderGeometry(.16, .2, h, 12), wood, 0, h / 2, z), mesh(new THREE.SphereGeometry(.28, 14, 10), mat(0xffd23e), 0, h + .1, z));
     const top = mesh(new THREE.BoxGeometry(.28, .5, deep + 3.4), wood, 0, h - .3, -deep / 2); g.add(top);
     const n = plate(last ? 'Шығу' : `${i}-есік`, .9); n.position.set(0, h + 1, 0); g.add(n); s.scene.add(g);

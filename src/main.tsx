@@ -2,6 +2,8 @@ import '@fontsource-variable/golos-text';
 import '@fontsource-variable/rubik';
 import './style.css';
 import './games.css';
+import './tex.css';
+import './tex';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bot, DoorOpen, FileText, FolderOpen, Gamepad2, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';

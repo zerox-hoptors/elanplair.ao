@@ -2,6 +2,8 @@
 import './offline.css';
 import './style.css';
 import './games.css';
+import './tex.css';
+import './tex';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { GameSet } from './bank';
