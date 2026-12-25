@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { chat, generateMaterial, listen } from '../server/ai.js';
+import { chat, complete, listen } from '../server/ai.js';
 
 const env = { GEMINI_API_KEY: 'test' }, ask = (hear = () => {}) => listen(hear, () => chat(env, [{ role: 'user', text: 'x' }], ''));
 const wait = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); no(new Error('aborted')) }) });
@@ -17,14 +17,16 @@ test('words arrive while they are written, and thinking is kept short', async ()
   assert.deepEqual(heard, [{ t: 'Сәлем, ' }, { t: 'ұстаз!' }]);
   assert.match(bodies[0][0], /:streamGenerateContent\?alt=sse$/);
   assert.equal(bodies[0][1].generationConfig.thinkingConfig.thinkingLevel, 'MINIMAL');
-  await generateMaterial(env, { topic: 'Күш', subject: 'Физика', grade: 7, language: 'kk', kind: 'Эссе' });
-  assert.equal(bodies.at(-1)[1].generationConfig.thinkingConfig.thinkingLevel, 'LOW');
+  for (const [how, level] of [[{}, 'MINIMAL'], [{ deep: true }, 'LOW']]) {
+    await complete(env, 'x', false, Date.now() + 5000, null, how);
+    assert.equal(bodies.at(-1)[1].generationConfig.thinkingConfig.thinkingLevel, level);
+  }
 });
 test('a silent model does not hold the teacher up: the next one answers', async () => {
   const seen = [], t = Date.now(); let stopped = false;
   globalThis.fetch = async (url, o) => { seen.push(model(url)); if (seen.length === 1) { o.signal.addEventListener('abort', () => { stopped = true }); await wait(60_000, o.signal) } return sse(o.signal, [[5, 'дайын']]) };
   assert.equal((await ask()).text, 'дайын');
-  assert.ok(Date.now() - t < 6000); assert.equal(seen.length, 2); assert.ok(stopped);
+  assert.ok(Date.now() - t < 4500); assert.equal(seen.length, 2); assert.ok(stopped);
 });
 test('a refusing model is skipped at once and rests; a cut-off answer starts over', async () => {
   const seen = [], heard = [];
