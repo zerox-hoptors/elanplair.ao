@@ -5,12 +5,13 @@ import { PLACES } from '../kz/info';
 import { createEagle } from './animals';
 import { SIGHTS } from './sights';
 import type { MapOn, MapScene, Paint } from './mapscene';
-import { createStage, mat, mesh } from './stage';
+import soil from '../assets/tex/soil.webp?url';
+import { createStage, mat, mesh, stuff } from './stage';
 
 type P = [number, number];
 const points = (a: number[]) => { const o: P[] = []; let x = 0, z = 0; for (let i = 0; i < a.length; i += 2) { x += a[i]; z += a[i + 1]; o.push([x / 100, z / 100]) } return o };
 const SHAPE: Record<string, P[][]> = Object.fromEntries(Object.entries(REGIONS).map(([k, v]) => [k, v.r.map(points)]));
-const CITY = ['71', '75', '79'], TEAM = ['#e0403a', '#2277cc', '#2f9447', '#e59a00'], SEA = '#a5d2d8', BASE = -.9;
+const CITY = ['71', '75', '79'], TEAM = ['#e0403a', '#2277cc', '#2f9447', '#e59a00'], SEA = '#9fb9b4', BASE = -.9;
 /** Where the sight stands and where the name is written; the rest use the middle of the region. */
 const SPOT: Record<string, P> = { '11': [1.5, -6.6], '19': [15.2, 6.7], '61': [1.6, 10.6], '35': [9.4, -1.4], '63': [19.3, -3.4], '59': [2.7, -11], '23': [-14.6, -1.3], '71': [5.07, -5.56], '75': [12.77, 7.56], '79': [3.57, 9.88] };
 const NAME: Record<string, P> = { '11': [1.5, -5.75], '19': [10.6, 3.6], '61': [1.4, 11.2], '63': [19.5, -2.5], '59': [2.7, -10.3], '23': [-14.6, -.6], '71': [6.4, -5.4], '75': [12.9, 8.1], '79': [5, 9.9], '33': [14.2, 3.7] };
@@ -34,12 +35,12 @@ const canvasOf = (w: number, h: number) => { const c = document.createElement('c
 /** The land as seen from above, once in full colour and once as pale paper. */
 function paintLand() {
   const { w, h } = GRID, live = canvasOf(w, h), pale = canvasOf(w, h), A = live.getContext('2d')!, B = pale.getContext('2d')!, a = A.createImageData(w, h), b = B.createImageData(w, h);
-  const stops: [number, number[]][] = [[0, [126, 176, 74]], [.3, [156, 186, 84]], [.5, [203, 193, 104]], [.72, [226, 188, 110]], [1, [221, 168, 98]]];
+  const stops: [number, number[]][] = [[0, [96, 122, 58]], [.3, [131, 142, 74]], [.5, [170, 156, 92]], [.72, [192, 160, 106]], [1, [186, 142, 92]]];
   const mix = (p: number[], q: number[], t: number) => p.map((x, i) => x + (q[i] - x) * Math.min(1, Math.max(0, t)));
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const k = j * w + i, m = metres[k], t = j / h, s = Math.max(1, stops.findIndex(x => x[0] >= t)), [t0, c0] = stops[s - 1], [t1, c1] = stops[s];
     let c = mix(c0, c1, (t - t0) / (t1 - t0));
-    c = mix(c, [104, 150, 72], (m - 600) / 900); c = mix(c, [139, 116, 88], (m - 1900) / 900); c = mix(c, [252, 253, 255], (m - 2900) / 500);
+    c = mix(c, [72, 100, 48], (m - 600) / 900); c = mix(c, [118, 103, 88], (m - 1900) / 900); c = mix(c, [252, 253, 255], (m - 2900) / 500);
     const e = metres[Math.min(w * h - 1, k + 1)] - metres[Math.max(0, k - 1)], shade = Math.min(1.14, Math.max(.76, 1 - e / 2600)), g = mix([240, 229, 203], [255, 255, 255], (m - 2600) / 900);
     for (let q = 0; q < 3; q++) { a.data[k * 4 + q] = c[q] * shade; b.data[k * 4 + q] = g[q] * (.35 + .65 * shade) }
     a.data[k * 4 + 3] = b.data[k * 4 + 3] = 255;
@@ -50,7 +51,7 @@ function paintLand() {
 
 
 export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
-  const s = createStage(canvas, { fov: 38 }), phone = Math.min(screen.width, screen.height) < 700;
+  const s = createStage(canvas, { fov: 38, bare: true }), phone = Math.min(screen.width, screen.height) < 700;
   s.back.children.forEach((o, i) => { o.visible = !i || o === s.ground });
   s.clearGrass(() => true);
   s.scene.fog = new THREE.Fog(0xcfeaf0, 85, 210);
@@ -65,15 +66,19 @@ export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
   const lakes = Object.entries(LAKES).map(([n, r]) => [n, r.map(points)] as const), water = path(lakes.slice(1).flatMap(l => l[1])), rivers = path(Object.values(RIVERS).flat().map(points), false);
   const map = new THREE.CanvasTexture(sheet);
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+  // Real ground, multiplied over the open regions
+  let earth: CanvasPattern | null = null, last: Paint | null = null;
+  const ground = new Image(); ground.onload = () => { const c = canvasOf(512, 512), q = c.getContext('2d')!; q.fillStyle = '#fff'; q.fillRect(0, 0, 512, 512); q.globalAlpha = .75; q.filter = 'brightness(1.32)'; q.drawImage(ground, 0, 0, 512, 512); earth = x.createPattern(c, 'repeat'); if (last) paint(last) }; ground.src = soil;
   function paint(p: Paint) {
+    last = p;
     x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, W, H); x.imageSmoothingQuality = 'high';
     x.drawImage(land.pale, 0, 0, W, H);
     for (const k in p.open) {
-      x.save(); x.clip(area[k], 'evenodd'); x.drawImage(land.live, 0, 0, W, H);
+      x.save(); x.clip(area[k], 'evenodd'); x.drawImage(land.live, 0, 0, W, H); if (earth) { x.globalCompositeOperation = 'multiply'; x.fillStyle = earth; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over' }
       if (p.open[k] > 0) { x.globalAlpha = .62; x.fillStyle = TEAM[p.open[k] - 1]; x.fillRect(0, 0, W, H); x.globalAlpha = 1; x.lineWidth = K * .5; x.strokeStyle = TEAM[p.open[k] - 1]; x.stroke(area[k]) }
       x.restore();
     }
-    x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#3f9fd0'; x.lineWidth = K * .09; x.stroke(rivers); x.fillStyle = '#48a9d8'; x.fill(water, 'evenodd');
+    x.lineCap = x.lineJoin = 'round'; x.strokeStyle = '#2f86b0'; x.lineWidth = K * .09; x.stroke(rivers); x.fillStyle = '#2f86ab'; x.fill(water, 'evenodd');
     x.strokeStyle = '#fffdf5'; x.lineWidth = K * .12; for (const k in area) x.stroke(area[k]);
     x.strokeStyle = '#6d5a3c'; x.lineWidth = K * .035; for (const k in area) x.stroke(area[k]);
     x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.fill(whole, 'nonzero');
@@ -100,12 +105,12 @@ export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
     wall.push(a[0], ya, a[1], a[0], BASE, a[1], b[0], yb, b[1], b[0], yb, b[1], a[0], BASE, a[1], b[0], BASE, b[1]);
   }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wall, 3)); wg.computeVertexNormals();
-  const cliffs = new THREE.Mesh(wg, mat(0xb98652, { side: THREE.DoubleSide })); cliffs.castShadow = true; s.scene.add(cliffs);
+  const cliffs = new THREE.Mesh(wg, stuff('stone', 0xa88560, 3.2, { side: THREE.DoubleSide, roughness: 1, bump: 2 })); cliffs.castShadow = true; s.scene.add(cliffs);
 
   // ---- the plain around: the Caspian Sea and the neighbours
   { const c = canvasOf(2048, 1280), y = c.getContext('2d')!, k = 2048 / 72, U = (v: number) => (v + 36) * k, V = (v: number) => (v + 22.5) * k;
     y.fillStyle = SEA; y.fillRect(0, 0, 2048, 1280);
-    y.fillStyle = '#4fb0d6'; y.strokeStyle = '#fff'; y.lineWidth = 5; y.lineJoin = 'round';
+    y.fillStyle = '#2f7f9f'; y.strokeStyle = '#fff'; y.lineWidth = 5; y.lineJoin = 'round';
     for (const [n, r] of lakes) if (n === 'Каспий теңізі' || n === 'Ыстықкөл' || n.includes('Арал')) { y.beginPath(); for (const q of r) { q.forEach(([a, b], i) => i ? y.lineTo(U(a), V(b)) : y.moveTo(U(a), V(b))); y.closePath() } y.stroke(); y.fill() }
     y.textAlign = 'center'; const t = (n: string, a: number, b: number, size: number, color: string) => { y.font = `700 ${size}px "Rubik Variable",Arial,sans-serif`; y.fillStyle = color; n.split(' ').forEach((w, i) => y.fillText(w, U(a), V(b) + i * size)) };
     t('Ресей', -9, -10.5, 50, '#5f979f'); t('Ресей', 15, -13.4, 50, '#5f979f'); t('Қытай', 22, 5.8, 50, '#5f979f'); t('Қырғызстан', 10, 11.2, 36, '#5f979f'); t('Өзбекстан', -5.5, 11.6, 42, '#5f979f'); t('Түрікменстан', -12.5, 13.6, 40, '#5f979f'); t('Каспий теңізі', -23.1, 5.2, 30, '#fff');

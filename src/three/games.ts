@@ -1,7 +1,8 @@
 // 3D game scenes. React owns the questions and score; a scene only shows them and reports a pick.
 import * as THREE from 'three';
 import { createEagle, createHorse } from './animals';
-import { createStage, loft, mat, mesh, sign, stuff, yurt } from './stage';
+import { flesh } from './beast';
+import { createStage, mat, meadow, mesh, sign, stuff, yurt } from './stage';
 
 export const LETTERS = ['A', 'B', 'C', 'D'], PICKS = ['#c8262f', '#1466b8', '#2c7d3f', '#a85a00'];
 export type Arcade = {
@@ -70,7 +71,7 @@ export function raceScene(canvas: HTMLCanvasElement, count: number) {
 // ---------- Қыран: fly through the ring with the right answer ----------
 export const eagleScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 52, lift: true }), eagle = createEagle(), gap = 5.2, START = -78;
-  s.scene.fog = new THREE.Fog(0xf6b877, 70, 260);
+  s.scene.fog = new THREE.Fog(0xa9b8b4, 90, 330);
   s.ground.position.y = -9;
   s.clearGrass(() => true);
   s.scene.add(eagle.root);
@@ -82,7 +83,8 @@ export const eagleScene: Make = (canvas, onPick) => {
     g.add(l); g.position.set(lane(i, gap), 0, START); s.scene.add(g);
     return g;
   });
-  const hills = Array.from({ length: 16 }, (_, i) => { const y = i % 4 === 0 ? yurt(1.5) : mesh(new THREE.SphereGeometry(6 + i % 5 * 2, 18, 10).scale(1.6, .45, 1), stuff('grass', [0x7fb14a, 0x6a9f42, 0x9cc65a][i % 3], 5, { roughness: 1, bump: 3 })); y.position.set((i % 2 ? 1 : -1) * (15 + i * 5 % 32), -9, -i * 13); s.scene.add(y); return y });
+  const turf = meadow(true), knoll = (r: number, k: number) => { const g = new THREE.SphereGeometry(r, 48, 24).scale(1.6, .45, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), h = 1 + .10 * Math.sin(x * .5 + k) * Math.sin(z * .6 + k * 2) + .05 * Math.sin(x * 1.3 + z + k); p.setY(i, p.getY(i) * h) } g.computeVertexNormals(); return g };
+  const hills = Array.from({ length: 16 }, (_, i) => { const y = i % 4 === 0 ? yurt(1.5) : mesh(knoll(6 + i % 5 * 2, i), turf); y.position.set((i % 2 ? 1 : -1) * (15 + i * 5 % 32), -9, -i * 13); s.scene.add(y); return y });
   let x = 0, want = 0, active = false, chosen = -1, spin = 0, dash = 0;
   const point = (e: PointerEvent) => { const r = canvas.getBoundingClientRect(); want = Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width * 2 - 1) * 1.15)) * gap * 1.6; dash = 0 };
   canvas.addEventListener('pointermove', point); canvas.addEventListener('pointerdown', point);
@@ -110,9 +112,9 @@ export const eagleScene: Make = (canvas, onPick) => {
 
 // ---------- Асық ату: drag to aim, release to throw ----------
 function asykMesh(color: number, k = 1) {
-  const g = new THREE.Group(), m = stuff('bone', color, .8, { roughness: .36, bump: 1.4 });
-  g.add(mesh(loft([[-.62, 0, .16, .2], [-.45, .02, .34, .34], [0, -.02, .25, .27], [.45, .02, .34, .36], [.62, 0, .18, .22]], 14), m));
-  for (const s of [1, -1]) g.add(mesh(new THREE.SphereGeometry(.2, 12, 10), m, .4 * s, .18, .16), mesh(new THREE.SphereGeometry(.2, 12, 10), m, .4 * s, .18, -.16));
+  // Dyed bone: the colour is worn off the ridges.
+  const g = new THREE.Group(), dye = new THREE.Color(color), bone = new THREE.Color(0xe6d3ae);
+  void flesh('asyk', g, null, stuff('bone', 0xffffff, .6, { roughness: .38, bump: 1.4, vertexColors: true }), (hollow, _b, _c, ao, c) => { const worn = Math.max(0, ao - .90) * 4; c.copy(dye).lerp(bone, Math.min(.1, worn * (1 - hollow))).multiplyScalar((.2 + .8 * ao) * (1 - .45 * hollow) * .8) });
   g.scale.setScalar(k);
   return g;
 }
@@ -125,7 +127,7 @@ export const asykScene: Make = (canvas, onPick) => {
   s.scene.add(rug, rim);
   for (const [x, z] of [[-13, -20], [12, -24], [2, -34]]) { const y = yurt(1.1); y.position.set(x, 0, z); s.scene.add(y) }
   const bones = PICKS.map((c, i) => { const g = asykMesh(new THREE.Color(c).getHex(), 1.15), l = sign(LETTERS[i], c, 1.25); l.position.y = 1.35; g.add(l); s.scene.add(g); return { g, l, v: new THREE.Vector3(), spin: 0 } });
-  const saka = asykMesh(0xffc12e, .95);
+  const saka = asykMesh(0xe2c48e, .95);
   s.scene.add(saka);
   const aim = mesh(new THREE.PlaneGeometry(.16, 1).rotateX(-Math.PI / 2).translate(0, 0, -.5), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .8 }), 0, .05, 0, false);
   s.scene.add(aim);
@@ -174,7 +176,7 @@ export const asykScene: Make = (canvas, onPick) => {
 // ---------- Жамбы ату: mounted archery at hanging silver ----------
 export const archeryScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 46, lift: true }), gap = 4.1, Z = -17, Y = 4;
-  const wood = stuff('wood', 0xa65a2c, .9), beam = stuff('wood', 0xa65a2c, .9, { turn: 1 }), rope = stuff('hair', 0xfff0d0, .2);
+  const wood = stuff('bark', 0x9a7350, 1.2, { roughness: .95, bump: 1.6 }), beam = stuff('bark', 0x9a7350, 1.2, { turn: 1, roughness: .95, bump: 1.6 }), rope = stuff('hair', 0xfff0d0, .2);
   s.scene.add(mesh(new THREE.CylinderGeometry(.14, .14, 19, 10).rotateZ(Math.PI / 2), beam, 0, 7.3, Z));
   for (const x of [-9, 9]) s.scene.add(mesh(new THREE.CylinderGeometry(.17, .22, 7.4, 10), wood, x, 3.7, Z));
   for (const [x, z] of [[-16, -34], [15, -38], [28, -30]]) { const y = yurt(1.2); y.position.set(x, 0, z); s.scene.add(y) }
@@ -192,6 +194,14 @@ export const archeryScene: Make = (canvas, onPick) => {
   const horse = createHorse({ coat: 0x6e3519, mane: 0x1d100c, chapan: 0x7d1430 });
   horse.root.position.set(-1.7, 0, 1.4); horse.root.rotation.y = Math.PI / 2;
   s.scene.add(horse.root);
+  // The bow in the left hand: two horn limbs, a grip and a string
+  const bow = new THREE.Group(), limb = new THREE.CatmullRomCurve3([[-.10, .62], [-.02, .52], [.035, .3], [0, .09], [.012, 0], [0, -.09], [.035, -.3], [-.02, -.52], [-.10, -.62]].map(([x, y]) => new THREE.Vector3(x, y, 0))), man = horse.rider!;
+  bow.add(mesh(new THREE.TubeGeometry(limb, 48, .013, 8), stuff('wood', 0x5a2c14, .3, { roughness: .35 })), mesh(new THREE.CylinderGeometry(.02, .02, .14, 10), stuff('leather', 0x3a1a10, .3)), mesh(new THREE.CylinderGeometry(.0022, .0022, 1.24, 5), mat(0xe9dcc0), -.10, 0, 0, false));
+  man.root.add(bow);
+  const draw = () => {
+    man.by.chest.rotation.y += -.9; man.by.head.rotation.y = .75; man.aim('armL', [1, .02, .28]); man.aim('foreL', [1, .03, -.02]); man.aim('armR', [-.25, .02, -1]); man.aim('foreR', [.72, .05, .7]);
+    man.by.handL.updateWorldMatrix(true, false); man.root.worldToLocal(bow.position.setFromMatrixPosition(man.by.handL.matrixWorld)); bow.position.x += .08;
+  };
   const arrow = new THREE.Group();
   arrow.add(mesh(new THREE.CylinderGeometry(.035, .035, 1.7, 8).rotateX(Math.PI / 2), wood), mesh(new THREE.ConeGeometry(.09, .28, 8).rotateX(-Math.PI / 2), mat(0x39424a), 0, 0, -.95), mesh(new THREE.BoxGeometry(.24, .02, .34), mat(0xffc12e), 0, 0, .75), mesh(new THREE.BoxGeometry(.02, .24, .34), mat(0xffc12e), 0, 0, .75));
   s.scene.add(arrow);
@@ -210,7 +220,7 @@ export const archeryScene: Make = (canvas, onPick) => {
   s.start((dt, t) => {
     targets.forEach((g, i) => { g.kick = Math.max(0, g.kick - dt * .8); g.pivot.rotation.z = Math.sin(t * 1.5 + i * 1.9) * g.swing; g.pivot.rotation.x = -Math.sin(g.kick * 14) * g.kick * .8 });
     cross.position.copy(point3); cross.visible = active && u < 0;
-    horse.pose(t * 2, .06);
+    horse.pose(t * 2, .06); draw();
     if (u < 0) { arrow.visible = active; arrow.position.copy(from); arrow.lookAt(from.clone().multiplyScalar(2).sub(point3)) }
     else if (u < 1) {
       if (auto >= 0) to.copy(centre(auto));

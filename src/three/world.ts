@@ -41,12 +41,12 @@ const stand = (o: THREE.Object3D, lon: number, lat: number, r: number) => { at(l
 const VIEW: Record<string, [number, number, number]> = { all: [62, 24, 1], eu: [16, 53, .36], as: [86, 32, .72], af: [18, 2, .68], na: [-92, 42, .7], sa: [-61, -20, .62], oc: [152, -20, .7] };
 
 export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<string>, start: string): MapScene {
-  const s = createStage(canvas, { fov: FOV }), phone = Math.min(screen.width, screen.height) < 700;
+  const s = createStage(canvas, { fov: FOV, bare: true }), phone = Math.min(screen.width, screen.height) < 700;
   s.back.children.forEach(o => { o.visible = false }); s.clearGrass(() => true); s.scene.fog = null;
   const globe = new THREE.Group(), day = new THREE.DirectionalLight(0xffffff, 1.1); day.position.set(-6, 4, 40); s.scene.add(globe, day, new THREE.AmbientLight(0xffffff, .42));
 
   // ---- night sky
-  { const c = canvasOf(4, 256), x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#04182c'); g.addColorStop(.55, '#0a3a58'); g.addColorStop(1, '#0d5670'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; s.scene.background = t }
+  { const c = canvasOf(4, 256), x = c.getContext('2d')!, g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, '#02060d'); g.addColorStop(.55, '#05101f'); g.addColorStop(1, '#0a1c30'); x.fillStyle = g; x.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; s.scene.background = t }
   const star: number[] = []; for (let i = 0; i < 900; i++) { const v = new THREE.Vector3().randomDirection().multiplyScalar(300); star.push(v.x, v.y, -Math.abs(v.z)) }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(star, 3)); const stars = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, opacity: .75 })); s.scene.add(stars);
 
@@ -58,14 +58,14 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
   const map = new THREE.CanvasTexture(sheet); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   const country1 = (k: string) => {
     x.save(); x.clip(form[k], 'evenodd'); if (live) x.drawImage(live, 0, 0, W, H); else { x.fillStyle = '#8fb457'; x.fillRect(0, 0, W, H) }
-    x.globalCompositeOperation = 'screen'; x.fillStyle = '#565233'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
+    x.globalCompositeOperation = 'screen'; x.fillStyle = '#2e2c1c'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
     if (shown[k] > 0) { const c = TEAM[shown[k] - 1]; x.globalAlpha = .6; x.fillStyle = c; x.fillRect(0, 0, W, H); x.globalAlpha = 1; x.strokeStyle = c; x.lineWidth = K * .9; x.stroke(form[k]) }
     x.restore();
   };
   const wet = () => { x.fillStyle = '#3f97c4'; x.fill(lakes) };
   function whole() {
-    x.imageSmoothingQuality = 'high'; x.fillStyle = '#2a7ba8'; x.fillRect(0, 0, W, H);
-    const sea = x.createLinearGradient(0, 0, 0, H); for (const [q, c] of [[0, '#5aa6c6'], [.25, '#2f86b8'], [.5, '#2392bd'], [.75, '#2f86b8'], [1, '#5aa6c6']] as const) sea.addColorStop(q, c); x.fillStyle = sea; x.fillRect(0, 0, W, H);
+    x.imageSmoothingQuality = 'high'; x.fillStyle = '#12507a'; x.fillRect(0, 0, W, H);
+    const sea = x.createLinearGradient(0, 0, 0, H); for (const [q, c] of [[0, '#3f7f9d'], [.25, '#155d8c'], [.5, '#0f5f8f'], [.75, '#155d8c'], [1, '#3f7f9d']] as const) sea.addColorStop(q, c); x.fillStyle = sea; x.fillRect(0, 0, W, H);
     // A light shelf of water along every shore
     x.lineJoin = 'round'; for (const [w, c] of [[2.6, '#5cb4d32e'], [1.5, '#7fcbe03d'], [.7, '#a9e0ea66']] as const) { x.lineWidth = K * w; x.strokeStyle = c; for (const k in form) x.stroke(form[k]) }
     for (const k in form) { const mine = play.has(k); x.save(); x.clip(form[k], 'evenodd'); x.fillStyle = k === '-' ? '#e9eef0' : mine ? '#f3e4bf' : '#c9cfcb'; x.fillRect(0, 0, W, H); if (pale) { x.globalCompositeOperation = 'multiply'; x.drawImage(pale, 0, 0, W, H) } x.restore() }

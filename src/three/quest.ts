@@ -16,7 +16,7 @@ export function questRace(canvas: HTMLCanvasElement, teams: { name: string; colo
   for (const [x, z, k] of [[-2, -12, 1.2], [L * .3, -15, 1.3], [L * .68, -13, 1.1], [L + 3, -16, 1.4]]) { const y = yurt(k); y.position.set(x, 0, -deep + z + 2); s.scene.add(y) }
   s.clearGrass((x, z) => x > -5 && x < L + 5 && z < 1.8 && z > -deep - 1.8);
   const run = teams.map((t, i) => {
-    const h = createHorse({ coat: coats[i % 5], mane: manes[i % 5], chapan: new THREE.Color(t.color).getHex() }), n = plate(t.name, .78);
+    const h = createHorse({ coat: coats[i % 5], mane: manes[i % 5], chapan: new THREE.Color(t.color).getHex(), far: teams.length > 4 }), n = plate(t.name, .78);
     s.scene.add(h.root, n); return { h, n, x: -1.6, to: -1.6, z: -i * row, phase: i * 1.7, pace: 0 };
   });
   const draw = (dt: number, t: number) => {

@@ -23,7 +23,7 @@ export type Rider = { name: string; from: number; to: number };
 export function baigeScene(canvas: HTMLCanvasElement, riders: Rider[]) {
   const s = createStage(canvas, { fov: 34 }), gap = 1.9, back = -(riders.length - 1) * gap;
   const run = riders.map((r, i) => {
-    const [coat, mane, chapan] = LOOKS[i % LOOKS.length], h = createHorse({ coat, mane, chapan }), n = plate(r.name, .62);
+    const [coat, mane, chapan] = LOOKS[i % LOOKS.length], h = createHorse({ coat, mane, chapan, far: riders.length > 6 }), n = plate(r.name, .62);
     s.scene.add(h.root, n);
     return { ...r, h, n, z: back + i * gap, x: -r.from, phase: i * 1.7 };
   });

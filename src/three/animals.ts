@@ -1,101 +1,106 @@
 import * as THREE from 'three';
+import { flesh, hair, hairSkin, reach, rig, type Joint, type Lock } from './beast';
+import { createPerson } from './person';
 import { loft, mat, mesh, shadeBy, stuff, tile } from './stage';
 
-/** A galloping horse with a rider. Faces +x, stands on y = 0. `chapan` is the rider's robe. */
-export function createHorse(o: { coat: number; mane: number; chapan: number; rider?: boolean }) {
-  const root = new THREE.Group(), body = new THREE.Group();
-  root.add(body);
-  const base = new THREE.Color(o.coat), night = new THREE.Color(o.mane), light = base.clone().lerp(new THREE.Color(0xfff0d8), .42), mix = (a: THREE.Color, b: THREE.Color, k: number) => a.clone().lerp(b, Math.min(1, Math.max(0, k)));
-  const coat = stuff('hide', 0xffffff, .85, { roughness: .52, vertexColors: true, turn: 1, bump: .7 }), dark = stuff('hair', new THREE.Color(o.mane).multiplyScalar(1.25), .42, { roughness: .75, bump: .5 }), tailHair = stuff('hair', new THREE.Color(o.mane).multiplyScalar(1.25), .42, { roughness: .75, turn: 1, bump: .5 });
-  const cloth = stuff('cloth', o.chapan, .34, { orna: 0xffd564, ornaSize: .3, bump: .6 }), gold = mat(0xffc12e, { metalness: .55, roughness: .3 }), fur = stuff('hair', 0x7a4a30, .3, { bump: .7 }), skin = mat(0xd79a72), hoof = stuff('bone', 0x3a261c, .3, { roughness: .5 }), belt = stuff('leather', 0x6b3518, .3);
-  // Darker along the back, paler under the belly, dark legs, a pale muzzle.
-  const tone = (from: number, to: number) => (_: number, y: number) => { const k = (y - from) / (to - from); return k < .45 ? mix(light, base, k / .45) : mix(base, mix(base, night, .55), (k - .55) / .45) };
-  const sock = (_: number, y: number) => mix(night, base, (y + .62) / .4), white = o.coat === 0x8a4522 || o.coat === 0x6e6a70;
-  const shin = white ? (_: number, y: number) => y < -.3 ? new THREE.Color(0xf4ece0) : night : () => night, legs2 = stuff('hide', 0xffffff, .5, { roughness: .6, vertexColors: true });
-  body.add(mesh(shadeBy(loft([[-1.0, 1.42, .05, .05], [-.95, 1.42, .2, .16], [-.72, 1.42, .36, .29], [-.35, 1.37, .35, .31], [.1, 1.33, .36, .32], [.5, 1.38, .4, .29], [.78, 1.42, .33, .22], [.93, 1.44, .14, .1]], 24), tone(.98, 1.8)), coat));
+// Same order as BONES in scripts/beasts/horse.py; metres, facing +x.
+const J = ([['body', -1, 0, 1.2, 0], ['neck', 0, .42, 1.3, 0], ['neck2', 1, .7, 1.52, 0], ['head', 2, .985, 1.8, 0]] as Joint[]).concat(
+  ([['scap', 0, .3, 1.42, .11], ['arm', 4, .57, 1.07, .13], ['fore', 6, .395, .955, .145], ['fcan', 8, .462, .505, .137], ['fpas', 10, .46, .185, .137], ['thigh', 0, -.5, 1.16, .13], ['gask', 14, -.36, .945, .155], ['hcan', 16, -.68, .565, .14], ['hpas', 18, -.648, .185, .14]] as Joint[]).flatMap(([n, p, x, y, z]) => [[n + 'L', p, x, y, z], [n + 'R', p ? p + 1 : 0, x, y, -z]] as Joint[]),
+  [['tail1', 0, -.79, 1.29, 0], ['tail2', 22, -.86, 1.1, 0], ['tail3', 23, -.89, .86, 0], ['tail4', 24, -.9, .62, 0], ['grip', 0, .33, 1.72, 0]]);
+const at = (n: string) => J.find(j => j[0] === n)!, vec = (a: string, b: string) => [at(b)[2] - at(a)[2], at(b)[3] - at(a)[3]] as const;
+const FORE = [vec('foreL', 'fcanL'), vec('fcanL', 'fpasL')] as const, HIND = [vec('gaskL', 'hcanL'), vec('hcanL', 'hpasL')] as const;
+const turnAbout = (px: number, py: number, x: number, y: number, a: number) => [px + (x - px) * Math.cos(a) - (y - py) * Math.sin(a), py + (x - px) * Math.sin(a) + (y - py) * Math.cos(a)] as const;
+const soft = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t) }, lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
-  const neck = new THREE.Group();
-  neck.position.set(.62, 1.5, 0);
-  body.add(neck);
-  neck.add(mesh(shadeBy(loft([[-.12, -.1, .32, .18], [.12, .16, .27, .15], [.36, .46, .19, .11], [.54, .74, .15, .095], [.6, .84, .1, .08]], 18), (x, y) => mix(mix(base, light, .35), mix(base, night, .4), (y - x) * 1.6 + .25)), coat));
-  const head = new THREE.Group();
-  head.position.set(.55, .78, 0);
-  neck.add(head);
-  head.add(mesh(shadeBy(loft([[-.1, .06, .07, .06], [0, .02, .16, .11], [.2, -.1, .15, .1], [.42, -.27, .095, .07], [.55, -.37, .09, .07], [.61, -.42, .045, .04]], 20), (x, y, z) => x > .47 ? mix(base, new THREE.Color(0x2a1a18), (x - .44) * 7) : white && Math.abs(z) < .045 && y > -.1 - x * .55 ? 0xfff6e8 : mix(base, night, .15)), coat));
-  // Forelock between the ears
-  for (const z of [-.03, 0, .035]) { const f = mesh(new THREE.ConeGeometry(.045, .3, 6).translate(0, -.15, 0), dark, .02, .2, z); f.rotation.set(z * 5, 0, .75); head.add(f) }
-  for (const s of [1, -1]) {
-    const ear = mesh(shadeBy(new THREE.ConeGeometry(.045, .2, 10), (_, y) => mix(base, night, y * 6 + .3)), coat, -.05, .23, .065 * s);
-    ear.rotation.set(.2 * s, 0, .15);
-    head.add(ear, mesh(new THREE.SphereGeometry(.032, 12, 10), mat(0x120a08, { roughness: .08 }), .15, .01, .096 * s), mesh(new THREE.SphereGeometry(.009, 6, 6), mat(0xffffff, { emissive: 0x888888 }), .165, .024, .122 * s, false), mesh(new THREE.SphereGeometry(.018, 6, 6), hoof, .56, -.33, .055 * s));
+// Straps of the bridle, the girth and the collar, drawn on the skin of the horse.
+const STRAPS = `
+  vec3 q = vRest; float az = abs(q.z), leather = 0., studs = 0.;
+  #define STRAP(d, w, on) { float e = fwidth(d) + .0006, m = (1. - smoothstep(w - e, w + e, abs(d))) * (on); if (m > leather) { leather = m; studs = abs(d) / w; } }
+  if (q.x > .8) {
+    float u = (q.x - 1.) * .61 - (q.y - 1.84) * .79, w = (q.x - 1.) * .79 + (q.y - 1.84) * .61;
+    STRAP(u - .335, .0125, 1.) STRAP(u - .075 - w * .1, .011, step(1.72, q.y) * step(.95, q.x))
+    STRAP((q.y - 1.84 + (q.x - 1.02) * 1.42) * .57, .0105, step(.045, az) * step(u, .47)) STRAP((q.x - .995) * .95 + (q.y - 1.86) * .3, .012, step(1.6, q.y))
+  } else {
+    STRAP(q.y - 1.13 - (q.x - .42) * .06, .019, step(.2, q.x)) STRAP(q.x - .17 + (q.y - 1.1) * .02, .04, step(q.y, 1.2) * step(.6, q.y) * step(az, .4)) STRAP(q.y - 1.22 + (q.x + .5) * .45, .014, step(q.x, -.3) * step(.9, q.y))
   }
-  // Bridle
-  const strap = mesh(new THREE.TorusGeometry(.115, .014, 6, 18), gold, .36, -.22, 0);
-  strap.rotation.set(0, Math.PI / 2, 0); strap.rotation.z = 0; strap.rotation.order = 'ZYX'; strap.rotation.z = -.7;
-  strap.scale.set(.8, 1.05, 1);
-  head.add(strap);
-  for (const q of [1, -1]) { const rein = mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[.36, -.3, .1 * q], [.12, -.42, .16 * q], [-.35, -.55, .2 * q], [-.72, -.35, .12 * q]].map(v => new THREE.Vector3(...v))), 14, .012, 5), belt); head.add(rein) }
-  const brow = mesh(new THREE.TorusGeometry(.135, .013, 6, 20), belt, .05, .0, 0); brow.rotation.set(0, Math.PI / 2, 0); brow.rotation.order = 'ZYX'; brow.rotation.z = -.55; brow.scale.set(.86, 1.12, 1); head.add(brow);
-  const locks: THREE.Mesh[] = [];
-  for (let i = 0; i < 15; i++) {
-    const t = i / 14, lock = mesh(new THREE.ConeGeometry(.085, .5 - t * .12, 6).translate(0, .2, 0), dark, -.2 + t * .68, .22 + t * .68, (i % 3 - 1) * .035);
-    lock.scale.z = .5; lock.rotation.x = (i % 3 - 1) * .22;
-    neck.add(lock); locks.push(lock);
-  }
-  const tail = new THREE.Group();
-  tail.position.set(-.95, 1.55, 0);
-  tail.add(mesh(loft([[0, 0, .05, .05], [-.25, .05, .1, .09], [-.6, -.12, .14, .11], [-.95, -.38, .11, .08], [-1.2, -.6, .02, .02]], 12), tailHair));
-  for (const z of [-.05, .06]) { const w = mesh(loft([[-.1, 0, .04, .04], [-.5, -.1, .07, .05], [-.95, -.46, .06, .04], [-1.32, -.86, .01, .01]], 8), tailHair, 0, 0, z); w.rotation.y = z * 2.4; tail.add(w) }
-  body.add(tail);
+  if (sock > 0.) { float w = q.x < 0. ? 1. - smoothstep(.29, .345, q.y + .012 * sin(q.z * 90. + q.x * 60.)) : 1. - smoothstep(.17, .215, q.y + .01 * sin(q.z * 80.)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .75, .68) * (.55 + .5 * skinH), w * step(.074, q.y)); }
+  if (leather > .01) { float s = step(.86, fract((q.x + q.z) * 14.)) * step(studs, .45); vec3 c = mix(vec3(.085, .035, .018), vec3(.75, .55, .22), s); diffuseColor.rgb = mix(diffuseColor.rgb, c * (.8 + skinH * .4), leather); skinH += leather * (1.1 - studs * studs * .5 + s * .6); skinR = mix(skinR, mix(.42, .28, s), leather); skinM = s * leather; }`;
 
-  const legs = ([[.52, .15, .55, 1], [.6, -.15, .7, 1], [-.66, .16, 0, -1], [-.74, -.16, .12, -1]] as const).map(([x, z, phase, front]) => {
-    const hip = new THREE.Group(), knee = new THREE.Group();
-    hip.position.set(x, 1.22, z);
-    knee.position.y = -.62;
-    hip.add(mesh(shadeBy(loft(front === 1 ? [[0, .14, .16, .11], [0, -.12, .14, .095], [0, -.45, .075, .065], [0, -.64, .07, .06]] : [[.02, .16, .24, .13], [.02, -.12, .19, .11], [-.02, -.42, .085, .07], [0, -.64, .075, .06]], 12), sock), coat), knee);
-    knee.add(mesh(shadeBy(loft([[0, .03, .065, .055], [0, -.22, .045, .04], [0, -.42, .055, .05], [.03, -.5, .05, .045]], 10), shin), legs2), mesh(new THREE.CylinderGeometry(.055, .08, .1, 10), hoof, .04, -.55));
-    body.add(hip);
-    return { hip, knee, phase, front };
+/** A horse with a rider. Faces +x, stands on y = 0. `chapan` is the rider's robe. */
+export function createHorse(o: { coat: number; mane: number; chapan: number; rider?: boolean; far?: boolean }) {
+  const file = (n: string) => o.far ? n + '-far' : n; // a light copy for crowds
+  const root = new THREE.Group(), inner = new THREE.Group(), { bones, by, skeleton } = rig(J), bone = skeleton(), lin = (c: number) => new THREE.Color(c);
+  root.add(inner); inner.scale.setScalar(1.2); inner.add(bones[0]);
+  const base = lin(o.coat), night = lin(o.mane).lerp(lin(0x0d0806), .35), bright = base.getHSL({ h: 0, s: 0, l: 0 }).l > .45, points = bright ? base.clone().multiplyScalar(.55) : lin(0x120b08), pale = base.clone().lerp(lin(0xf2d9b4), .35), white = lin(0xf3ebe0), horn = lin(0x2a211b);
+  const socks = o.coat === 0x8a4522 || o.coat === 0x6e6a70 || o.coat === 0xc58a45;
+  const coat = stuff('hide', 0xffffff, .42, { roughness: .5, vertexColors: true, turn: 1, bump: .5, paint: { key: 'horse', code: STRAPS, head: 'uniform float sock;', uniforms: { sock: { value: socks ? 1 : 0 } } } });
+  const locks = hairSkin(lin(o.mane).multiplyScalar(1.3)), eye = mat(0x0b0503, { roughness: .04 });
+  flesh(file('horse'), inner, bone, coat, (dark, light, hoof, ao, c, i, g) => {
+    const p = g.attributes.position, x = p.getX(i), y = p.getY(i), z = Math.abs(p.getZ(i));
+    c.copy(base).lerp(pale, light * .55).lerp(points, dark * (bright ? .75 : .95));
+    if (socks) { const u = (x - 1) * .61 - (y - 1.84) * .79; if (x > 1.02 && u > .02 && u < .5) c.lerp(white, soft(.03, .016, z) * soft(.02, .1, u) * soft(.5, .42, u) * soft(-.06, .0, (x - 1) * .79 + (y - 1.84) * .61)) }
+    c.lerp(horn, hoof).multiplyScalar((.32 + .68 * ao) * .92);
+  }).then(m => {
+    // The mane grows along the crest, wherever the sculpture has it.
+    const p = m.geometry.attributes.position, top = new Map<number, number>(), crest = (x: number) => { const k = x / .035 - .5, i = Math.floor(k), a = top.get(i) ?? top.get(i + 1) ?? 1.6, b = top.get(i + 1) ?? a; return a + (b - a) * (k - i) }, list: Lock[] = [], rnd = (i: number) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5; return v - Math.floor(v) };
+    const wide = new Map<number, number>(), cell = (x: number, y: number) => Math.floor(x / .035) * 1000 + Math.floor(y / .035);
+    // Points all over the triangles, so that no cell of the neck stays empty.
+    const f = m.geometry.index!; for (let t = 0; t < f.count; t += 3) { const a = f.getX(t), b = f.getX(t + 1), c = f.getX(t + 2); if (p.getX(a) < .1) continue; for (let u = 0; u <= 5; u++) for (let v = 0; v <= 5 - u; v++) { const g = u / 5, h = v / 5, e = 1 - g - h, X = p.getX(a) * e + p.getX(b) * g + p.getX(c) * h, Y = p.getY(a) * e + p.getY(b) * g + p.getY(c) * h, Z = Math.abs(p.getZ(a) * e + p.getZ(b) * g + p.getZ(c) * h), k = cell(X, Y), i = Math.floor(X / .035); wide.set(k, Math.max(wide.get(k) ?? 0, Z)); if (Z < .03 && Y < 1.935) top.set(i, Math.max(top.get(i) ?? 0, Y)) } }
+    const N = 84;
+    for (let i = 0; i < N; i++) { const t = i / (N - 1), x = lerp(.36, .99, t), y = crest(x), s = i % 6 ? 1 : -1; list.push({ at: { x, y: y - .015, z: s * .008 }, out: { x: -.05, y: .5, z: s * .8 }, fall: { x: -.05 + rnd(i + 9) * .1, y: -1, z: s * .1 }, len: (.15 + .14 * Math.sin(.35 + t * 2.6)) * (.85 + rnd(i + 5) * .35), wide: .11, across: { x: .8, y: .6, z: 0 }, tone: .8 + rnd(i + 2) * .25, bones: () => x < .62 ? [0, 1, soft(.2, .5, x)] : x < .9 ? [1, 2, soft(.6, .78, x)] : [2, 3, soft(.88, .98, x)] }) }
+    for (let i = 0; i < 9; i++) list.push({ at: { x: 1.0 + rnd(i) * .02, y: 1.905, z: (i - 4) * .011 }, out: { x: 1, y: .25, z: (i - 4) * .06 }, fall: { x: .62, y: -.8, z: (i - 4) * .04 }, len: .2 + rnd(i + 3) * .08, wide: .05, across: { x: 0, y: 0, z: 1 }, tone: .7 + rnd(i) * .4, bones: () => [3, 3, 0] });
+    for (let i = 0; i < 44; i++) { const a = rnd(i) * 6.28, r = rnd(i + 40), k = i / 43; list.push({ at: { x: -.745 - k * .07, y: 1.35 - k * .09, z: Math.sin(a) * .022 }, out: { x: -.8, y: .15, z: Math.sin(a) * .5 }, fall: { x: -.1 - r * .1, y: -1, z: Math.sin(a) * .09 }, len: .72 + r * .26, wide: .1, across: { x: Math.cos(a), y: 0, z: Math.sin(a) + .3 }, tone: .8 + rnd(i + 80) * .3, bones: t => t < .3 ? [22, 23, t / .3] : t < .65 ? [23, 24, (t - .3) / .35] : [24, 25, (t - .65) / .35] }) }
+    const h = new THREE.SkinnedMesh(hair(list, 7, (x, y, z) => { const w = wide.get(cell(x, y)); return x > .1 && w ? Math.sign(z || 1) * Math.max(Math.abs(z), w + .012 + Math.abs(z) * .05) : z }), locks.m); h.bind(bone, new THREE.Matrix4()); h.frustumCulled = false; h.castShadow = true; inner.add(h);
   });
-
-  let rider: THREE.Group | null = null;
+  for (const s of [1, -1]) by.head.add(mesh(new THREE.SphereGeometry(.0275, 18, 14), eye, 1.113 - .985, 1.738 - 1.8, .0735 * s, false));
+  const robe = lin(o.chapan).multiplyScalar(.7);
   if (o.rider !== false) {
-    const pad = mesh(new THREE.CylinderGeometry(.375, .375, .74, 18, 1, true, -1.9, 3.8).rotateX(Math.PI / 2).rotateY(Math.PI / 2), stuff('felt', o.chapan, .5, { side: THREE.DoubleSide, orna: 0xffe3a0, ornaSize: .4 }), -.05, 1.4);
-    const trim = mesh(new THREE.CylinderGeometry(.385, .385, .1, 18, 1, true, -1.9, 3.8).rotateX(Math.PI / 2).rotateY(Math.PI / 2), mat(0xffc12e, { side: THREE.DoubleSide, metalness: .4, roughness: .4 }), .28, 1.4);
-    const trim2 = trim.clone(); trim2.position.x = -.4; body.add(trim2);
-    body.add(pad, trim, mesh(loft([[-.32, .1, .1, .16], [-.1, .02, .06, .18], [.18, .08, .1, .1]]), belt, -.03, 1.72));
-    rider = new THREE.Group();
-    rider.position.set(-.08, 1.8, 0);
-    rider.add(mesh(loft([[-.03, -.06, .2, .23], [0, .14, .17, .2], [.05, .42, .19, .25], [.08, .58, .1, .13]]), cloth));
-    rider.add(mesh(new THREE.TorusGeometry(.2, .03, 6, 20).rotateX(Math.PI / 2), gold, 0, .12));
-    rider.add(mesh(new THREE.SphereGeometry(.135, 20, 16), skin, .12, .76), mesh(new THREE.ConeGeometry(.022, .05, 8).rotateZ(-Math.PI / 2), skin, .265, .755));
-    for (const s of [1, -1]) rider.add(mesh(new THREE.SphereGeometry(.016, 8, 8), hoof, .24, .785, .048 * s, false));
-    rider.add(mesh(new THREE.TorusGeometry(.12, .062, 8, 18).rotateX(Math.PI / 2), fur, .11, .86), mesh(new THREE.ConeGeometry(.13, .28, 14), cloth, .1, 1.0), mesh(new THREE.SphereGeometry(.03, 8, 8), gold, .1, 1.15));
-    rider.add(mesh(loft([[0, 0, .07, .16], [-.06, -.2, .05, .12]]), fur, .0, .8));
+    const wood = lin(0x7a3a16), dark = lin(0x2a120a), blanket = robe.clone().lerp(lin(0x5c0f16), .35);
+    flesh(file('tack'), inner, bone, stuff('felt', 0xffffff, .34, { roughness: .85, vertexColors: true, bump: 1.2, paint: { key: 'tack', code: `
+      vec3 q = vRest; float az = abs(q.z), rug = step(vColor.r + vColor.g + vColor.b, -1.); if (q.y < 1.40 && az > .1) { float cx = max(max(q.x - .25, -.35 - q.x), 0.), cy = max(1.01 - q.y, 0.), d = cy > 0. || cx > 0. ? .05 - length(vec2(cx, cy)) : .05 + min(min(.25 - q.x, q.x + .35), q.y - 1.01);
+      float e = fwidth(d), band = smoothstep(.014 - e, .014 + e, d) * (1. - smoothstep(.05 - e, .05 + e, d)), wave = smoothstep(-.15, .15, sin((abs(q.x + .05) > .24 ? q.y : q.x) * 62.)); vec3 gold = vec3(.78, .55, .2); diffuseColor.rgb = mix(diffuseColor.rgb, gold * (.45 + .6 * skinH), band * mix(.35, 1., wave)); skinH += band * wave * .5; }` } }), (rug, _b, k, ao, c) => { c.copy(rug > .5 ? blanket : k > .8 ? robe : k > .3 ? wood : dark).multiplyScalar(.4 + .6 * ao) });
+    const steel = mat(0xb9b4a8, { metalness: .9, roughness: .3 }), belt = mat(0x2b120a, { roughness: .5 });
+    for (const s of [1, -1]) { const iron = mesh(new THREE.TorusGeometry(.062, .008, 8, 24, 5.0).rotateZ(-.93), steel, .135, .915 - 1.2, .335 * s), step = mesh(new THREE.BoxGeometry(.11, .012, .05), steel, .135, .863 - 1.2, .335 * s); iron.rotation.y = .3 * s; by.body.add(iron, step, mesh(new THREE.BoxGeometry(.026, .22, .008), belt, .11, 1.08 - 1.2, .318 * s)) }
+    // Reins: one end follows the hands, the other the bit.
+    const rein = new THREE.MeshStandardMaterial({ color: 0x2b120a, roughness: .5 });
     for (const s of [1, -1]) {
-      const arm = mesh(loft([[0, 0, .08, .08], [.16, -.16, .07, .07], [.42, -.2, .05, .05]], 8), cloth, .04, .48, .22 * s);
-      arm.rotation.y = .28 * s;
-      const leg = mesh(loft([[0, 0, .12, .11], [.24, -.18, .1, .1], [.12, -.52, .07, .07]], 8), cloth, -.02, -.02, .22 * s);
-      leg.rotation.x = -.35 * s;
-      rider.add(arm, leg, mesh(loft([[-.06, .1, .06, .06], [0, 0, .06, .06], [.16, -.02, .05, .05]], 8), fur, .1, -.52, .4 * s));
+      const g = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(.33, 1.72, .05 * s), new THREE.Vector3(.8, 1.42, .16 * s), new THREE.Vector3(1.262, 1.402, .062 * s)), 16, .0065, 6), n = g.attributes.position.count, bi = new Uint16Array(n * 4), bw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) { const k = Math.floor(i / 7) / 16; bi[i * 4] = 26; bi[i * 4 + 1] = 3; bw[i * 4] = 1 - k; bw[i * 4 + 1] = k }
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(bi, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(bw, 4)); const r = new THREE.SkinnedMesh(g, rein); r.bind(bone, new THREE.Matrix4()); r.frustumCulled = false; r.castShadow = true; inner.add(r);
+      by.head.add(mesh(new THREE.TorusGeometry(.026, .005, 8, 20), steel, 1.262 - .985, 1.402 - 1.8, .064 * s));
     }
-    body.add(rider);
   }
+  const man = o.rider === false ? null : createPerson({ chapan: o.chapan, far: o.far });
+  if (man) { by.body.add(man.root); man.root.position.set(-.02, 1.585 - 1.2 - .881, 0) }
+  const legs = [['L', 1, .52, .75], ['R', 1, .38, .25], ['L', 0, .1, .5], ['R', 0, 0, 0]] as const;
   return {
-    root, rider, head,
-    /** phase in radians; power 0 = standing, 1 = full gallop */
+    root, rider: man, head: by.head,
+    /** phase in radians, one turn is one stride; power 0 = standing, 1 = full gallop */
     pose(phase: number, power: number) {
-      for (const l of legs) {
-        const a = phase + l.phase * Math.PI * 2;
-        l.hip.rotation.z = (Math.sin(a) * .85 + (l.front === 1 ? .12 : -.05)) * power;
-        l.knee.rotation.z = -(Math.max(0, Math.sin(a + (l.front === 1 ? 1.5 : 1.2))) * 1.35 + .05) * power;
+      const cyc = phase / 6.2832, run = soft(.3, .62, power), w = Math.PI * 2, move = Math.min(1, power * 1.15), pitch = (.055 * Math.cos((cyc - .06) * w) - .01) * run * power, lift = (-.045 + .05 * Math.cos((cyc - .86) * w)) * run * power - .012 * power;
+      const live = .02 * (1 - power), breath = Math.sin(phase * .35);
+      by.body.position.y = 1.2 + lift; by.body.rotation.z = pitch;
+      for (const [side, front, gallop, walk] of legs) {
+        const u0 = cyc - lerp(walk, gallop, run), u = u0 - Math.floor(u0), duty = lerp(.62, .27, run), A = (front ? .5 : .54) * move * lerp(.75, 1, run), H = (front ? .34 : .24) * move;
+        let x: number, y = 0, fold = 0, heel = 0;
+        if (u < duty) { const s = u / duty; x = A * (1 - 2 * s); heel = soft(.72, 1, s) } else { const s = (u - duty) / (1 - duty); x = -A + 2 * A * (s - Math.sin(w * s) / w * .75); y = H * Math.sin(Math.PI * s) ** 1.15; fold = Math.sin(Math.PI * Math.pow(s, .72)); heel = 1 - soft(0, .25, s) }
+        const k = A ? x / .54 : 0, n = (q: string) => by[q + side];
+        // Where the fetlock has to be, seen from the leaning trunk.
+        const rest = front ? at('fpasL') : at('hpasL'), gx = rest[2] + x + (front ? .06 : .05) * run * power, gy = rest[3] + y + heel * .05 * move, [tx, ty] = turnAbout(0, 1.2, gx, gy - lift, -pitch), pastern = (-1.25 * fold * (front ? 1 : .8) - heel * .55) * move;
+        if (front) {
+          const a = .2 * k, b = .22 * k + .34 * fold * move, [sx, sy] = turnAbout(.3, 1.42, .57, 1.07, a), [ex, ey] = turnAbout(.3, 1.42, .395, .955, a), [fx, fy] = turnAbout(sx, sy, ex, ey, b), [p, q] = reach(fx, fy, FORE[0], FORE[1], tx, ty, 1);
+          n('scap').rotation.z = a; n('arm').rotation.z = b; n('fore').rotation.z = p - a - b; n('fcan').rotation.z = q - p; n('fpas').rotation.z = pastern - q;
+        } else {
+          const a = .42 * k + .26 * fold * move, [fx, fy] = turnAbout(-.5, 1.16, -.36, .945, a), [p, q] = reach(fx, fy, HIND[0], HIND[1], tx, ty, -1);
+          n('thigh').rotation.z = a; n('gask').rotation.z = p - a; n('hcan').rotation.z = q - p; n('hpas').rotation.z = pastern - q;
+        }
       }
-      body.position.y = (Math.sin(phase + .4) * .09 + .04) * power;
-      body.rotation.z = Math.sin(phase + 1.8) * .06 * power;
-      neck.rotation.z = (-.18 + Math.sin(phase + 3.4) * .1) * power + Math.sin(phase * .1) * .03 * (1 - power);
-      tail.rotation.set(Math.sin(phase * .5) * .15, 0, .75 * (1 - power) + Math.sin(phase + 1) * .16 * power);
-      locks.forEach((l, i) => { l.rotation.z = .55 + .65 * power + Math.sin(phase * 1.4 - i * .5) * .16 * power });
-      if (rider) { rider.rotation.z = -.32 * power + Math.sin(phase + 2.6) * .05 * power; rider.position.y = 1.8 + Math.max(0, Math.sin(phase + 3)) * .05 * power }
+      const nod = Math.sin((cyc - .3) * w) * .07 * power;
+      by.neck.rotation.z = -.3 * power * run - pitch * .6 + nod + live * breath; by.neck2.rotation.z = -.12 * power * run + nod * .5; by.head.rotation.z = .34 * power * run - nod * .8 + live * 1.5 * breath; by.head.rotation.y = live * 5 * Math.sin(phase * .13);
+      const wag = Math.sin(phase * .5) * (.06 + .16 * (1 - power)), wave = Math.sin(phase) * .1 * power;
+      by.tail1.rotation.set(wag, 0, -.5 * power + wave); by.tail2.rotation.set(wag, 0, .02 * power + wave); by.tail3.rotation.set(wag * 1.3, 0, .2 * power - wave); by.tail4.rotation.set(wag * 1.3, 0, .18 * power - wave);
+      locks.wind.value.set(phase, .12 + power * 1.25);
+      if (man) { man.ride(phase, power * run); const h = man.by.handL; h.updateWorldMatrix(true, false); by.body.worldToLocal(by.grip.position.setFromMatrixPosition(h.matrixWorld)); by.grip.position.z = 0 }
     },
   };
 }
@@ -117,39 +122,46 @@ function quills(list: Quill[]) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
   return g;
 }
-/** Golden eagle flying towards -z. Every feather of the wings and the tail is a separate one. */
+// Small feathers of the body: rows of rounded tips that overlap like tiles, long and golden on the neck.
+const plumage = (row: string, a: string, neck: string, under: string, bare = true) => `
+  vec3 q = vRest; float beak = ${bare ? 'vColor.r' : '0.'}, skinY = ${bare ? 'vColor.g' : '0.'}, claw = ${bare ? 'vColor.b' : '0.'}, neck = ${neck}, under = ${under}, row = ${row}, a = ${a}, tall = 0., tone = 0.;
+  for (int i = 1; i >= 0; i--) { float r = floor(row) - float(i), u = a + mod(r, 2.) * .5, c = floor(u), f = abs(u - c - .5) * 2., id = fract(sin(c * 12.9 + r * 78.2) * 43758.5), t = row - r - .12 * id, tip = 1.75 - f * f * mix(.75, 1.25, neck);
+    if (t < tip) { float barb = .5 + .5 * sin((t * 9. + f * 7.) * 3. + id * 6.); tall = 1. - t * .42 + .14 * barb * (1. - smoothstep(.2, .7, fwidth(t * 27.)));  tone = smoothstep(.25, 0., tip - t) * .75 + id * .5; break; } }
+  vec3 dark = mix(vec3(.075, .036, .018), vec3(.055, .027, .014), under), warm = mix(vec3(.20, .098, .042), vec3(.13, .062, .028), under), gold = vec3(.52, .27, .085), c = mix(mix(dark, warm, clamp(tone, 0., 1.)), mix(vec3(.24, .105, .036), gold, clamp(tone * 1.1, 0., 1.)), neck * (1. - under * .55));
+  c *= .5 + .62 * tall; float bare = max(beak, max(skinY, claw)); c = mix(c, vec3(.78, .47, .05), skinY); c = mix(c, mix(vec3(.24, .25, .28), vec3(.018, .018, .022), smoothstep(.93, 1.02, q.x)), beak); c = mix(c, vec3(.02, .017, .017), claw);
+  diffuseColor.rgb = c; skinH = mix(tall * 2.4, bare * .2 + skinY * .5 * sin(q.x * 900.) * step(q.x, .2) * .2, step(.4, bare)); skinR = mix(.72, .3, bare);`;
+/** Golden eagle flying towards -z. The body is sculpted, every feather of the wings and the tail is a separate one. */
 export function createEagle() {
-  const root = new THREE.Group(), plume = stuff('plume', 0xffffff, .62, { vertexColors: true, turn: 1, bump: 1.6 }), beak = mat(0x3b3a40, { roughness: .25 }), yellow = stuff('scales', 0xffc21f, .2, { roughness: .5 }), eye = mat(0xffa400, { roughness: .1 }), black = mat(0x0c0705, { roughness: .1 });
-  const feather = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: .45, vertexColors: true, roughness: .75, visible: false }), pic = tile('quill', true), use = (t: THREE.Texture) => { feather.map = t; feather.visible = true; feather.needsUpdate = true };
+  const ring = 'atan(q.z, q.y - .01 * q.x) * mix(3.4, 5.6, neck)', root = new THREE.Group(), torso = new THREE.Group(), eye = mat(0xc06a08, { roughness: .08 }), black = mat(0x050302, { roughness: .04 });
+  const arms = stuff('plume', 0xffffff, .5, { bump: 1.1, paint: { key: 'plumage2', code: plumage('q.z / .055 + 40.', 'q.x * 15.', '.22', 'smoothstep(.0, -.03, q.y) * .7', false) } }), body = stuff('plume', 0xffffff, .5, { vertexColors: true, bump: 1.1, paint: { key: 'plumage', code: plumage('-q.x / .085 + 40.', ring, 'smoothstep(.34, .66, q.x + q.y * .4)', 'smoothstep(.04, -.12, q.y)') } });
+  const feather = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, alphaTest: .45, vertexColors: true, roughness: .62, visible: false }), pic = tile('quill', true), use = (t: THREE.Texture) => { feather.map = t; feather.visible = true; feather.needsUpdate = true };
   pic.on.value ? use(pic.tex.value) : pic.ready.push(use);
-  const brown = new THREE.Color(0x7a4825), gold = new THREE.Color(0xe0a04a), deep = new THREE.Color(0x4a2a18), mix = (a: THREE.Color, b: THREE.Color, k: number) => a.clone().lerp(b, Math.min(1, Math.max(0, k)));
-  const torso = new THREE.Group();
-  torso.rotation.y = Math.PI / 2; // loft runs along x; turn it to -z
-  torso.add(mesh(shadeBy(loft([[-.75, .02, .05, .08], [-.4, 0, .2, .2], [.1, -.02, .27, .25], [.5, .04, .19, .17], [.72, .1, .165, .15], [.87, .12, .12, .11], [.95, .1, .05, .05]], 22), (x, y) => x > .3 ? mix(brown, gold, (x - .3) * 3 + y) : mix(deep, brown, (x + .7) * 1.4)), plume));
-  // Hooked beak with its yellow base
-  torso.add(mesh(loft([[.88, .11, .075, .07], [1, .1, .06, .045], [1.1, .05, .042, .03], [1.13, -.03, .008, .008]], 12), beak), mesh(loft([[.86, .1, .08, .078], [.96, .1, .068, .055]], 12), yellow));
-  for (const s of [1, -1]) { torso.add(mesh(new THREE.SphereGeometry(.034, 12, 10), eye, .84, .16, .1 * s), mesh(new THREE.SphereGeometry(.018, 8, 8), black, .858, .163, .127 * s)); const b = mesh(new THREE.SphereGeometry(.05, 8, 6), plume, .83, .2, .098 * s); b.scale.set(1.3, .32, .6); torso.add(b) }
-  // Folded legs with talons
-  for (const s of [1, -1]) { torso.add(mesh(loft([[.02, -.16, .12, .1], [-.2, -.24, .09, .08], [-.36, -.24, .035, .035]], 10), plume, 0, 0, .13 * s)); for (let i = 0; i < 3; i++) { const t = mesh(loft([[-.34, -.24, .028, .028], [-.5, -.26, .022, .022]], 7), yellow, 0, 0, .13 * s); t.rotation.y = (i - 1) * .06; const w = mesh(new THREE.ConeGeometry(.018, .09, 6).rotateZ(Math.PI / 2 + .5), black, -.53, -.28, .13 * s + (i - 1) * .035); torso.add(t, w) } }
-  root.add(torso);
-  const lay = (list: Quill[]) => { const m = new THREE.Mesh(quills(list), feather); m.castShadow = true; return m };
-  root.add(lay([...Array.from({ length: 11 }, (_, i) => { const a = (i - 5) / 5; return { x: a * .1, z: .5, y: -.02 + Math.abs(a) * -.03 + (i % 2) * .012, len: 1.02 - Math.abs(a) * .12, wide: .34, turn: a * .42, color: i % 2 ? 0x8a5630 : 0x6b4024 } }), ...Array.from({ length: 7 }, (_, i) => ({ x: (i - 3) * .05, z: .36, y: .04, len: .5, wide: .24, turn: (i - 3) * .12, color: 0x9a6232 }))]));
+  torso.rotation.y = Math.PI / 2; root.add(torso); // the sculpture faces +x; turn it to -z
+  void flesh('eagle', torso, null, body, (a, b, c, _ao, out) => { out.r = a; out.g = b; out.b = c });
+  for (const s of [1, -1]) { const e = mesh(new THREE.SphereGeometry(.024, 16, 12), eye, .858, .147, .062 * s, false), p = mesh(new THREE.SphereGeometry(.0135, 12, 10), black, .864, .147, .0755 * s, false); torso.add(e, p) }
+  const lay = (list: Quill[]) => { const m = new THREE.Mesh(quills(list), feather); m.castShadow = m.receiveShadow = true; return m }, rnd = (i: number) => { const v = Math.sin(i * 91.3 + 4.1) * 43758.5; return v - Math.floor(v) };
+  const DARK = new THREE.Color(0x4b2f1d), MID = new THREE.Color(0x7d5333), TAN = new THREE.Color(0xb98a56), tint = (k: number) => k < .5 ? DARK.clone().lerp(MID, k * 2) : MID.clone().lerp(TAN, k * 2 - 1);
+  // Tail: twelve broad feathers in a fan, small ones over their roots
+  root.add(lay([...Array.from({ length: 12 }, (_, i) => { const a = (i - 5.5) / 5.5; return { x: a * .09, z: .52, y: .0 - Math.abs(a) * .05 + (i % 2) * .010, len: 1.0 - a * a * .13, wide: .235, turn: a * .40, lift: -.03, color: tint(.28 + rnd(i) * .16) } }), ...Array.from({ length: 20 }, (_, i) => { const k = Math.floor(i / 7), a = (i % 7 - 3) / 3; return { x: a * (.11 - k * .01), z: .52 - k * .16, y: .045 + k * .012 - Math.abs(a) * .04, len: .40, wide: .15, turn: a * .3, lift: -.06, color: tint(.45 + rnd(i + 40) * .3) } })]));
   const wings = [1, -1].map(s => {
     const inner = new THREE.Group(), outer = new THREE.Group();
-    inner.position.set(.14 * s, .08, -.1); outer.position.x = 1.15 * s;
-    const row = (n: number, from: number, to: number, f: (u: number, i: number) => Partial<Quill>): Quill[] => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return { x: from + (to - from) * u, z: -.3, len: .8, wide: .26, turn: 0, color: 0x6b4024, ...f(u, i) } });
+    inner.position.set(.13 * s, .06, -.1); outer.position.x = 1.15 * s;
+    const row = (n: number, from: number, to: number, f: (u: number, i: number) => Partial<Quill>): Quill[] => Array.from({ length: n }, (_, i) => { const u = i / (n - 1); return { x: from + (to - from) * u, z: -.3, len: .8, wide: .26, turn: 0, color: DARK, ...f(u, i) } });
+    // Covers: many rows, the nearer to the front edge the smaller; colour runs from dark through tan to brown again.
+    const covers = (k: number, n: number, to: number, z: (u: number) => number, turn: (u: number) => number, len: number, light: number) => row(n, 0, to, (u, i) => ({ z: z(u) - k * .068, y: .022 + k * .013 + (i % 2) * .005, len: len * (.92 + rnd(i + k * 31) * .16), wide: .30 * len + .02, turn: turn(u) + (rnd(i * 3 + k) - .5) * .07, lift: .01, color: tint(light + (rnd(i * 7 + k * 13) - .5) * .28) }));
+    const armZ = (u: number) => -.15 - u * .09, handT = (u: number) => .10 + u * 1.12;
     const arm = lay([
-      ...row(12, .02, 1.2, (u, i) => ({ z: -.12 - u * .06, y: (i % 2) * .008, len: .72 + u * .1, wide: .27, turn: .02 + u * .1, color: i % 2 ? 0x8a5a34 : 0x744625 })),
-      ...row(12, 0, 1.2, (u, i) => ({ z: -.24 - u * .08, y: .03 + (i % 2) * .006, len: .44, wide: .2, turn: .05, lift: .02, color: mix(brown, gold, .3 + (i % 3) * .1) })),
-      ...row(14, 0, 1.2, (u, i) => ({ z: -.38 - u * .09, y: .05 + (i % 2) * .006, len: .3, wide: .17, turn: .05, lift: 0, color: mix(brown, gold, .62 + (i % 3) * .1) })),
+      ...row(16, .0, 1.2, (u, i) => ({ z: -.10 - u * .07, y: (i % 2) * .008, len: .70 + u * .12, wide: .215, turn: .02 + u * .10, lift: .02, color: tint(.22 + rnd(i) * .14) })),
+      ...covers(0, 18, 1.2, armZ, u => .03 + u * .08, .47, .42), ...covers(1, 20, 1.2, armZ, u => .03 + u * .08, .36, .78), ...covers(2, 24, 1.2, armZ, u => .03 + u * .08, .26, .85), ...covers(3, 28, 1.2, armZ, () => .05, .20, .62), ...covers(4, 32, 1.2, armZ, () => .05, .17, .48),
     ]), hand = lay([
-      ...row(10, 0, .62, (u, i) => ({ z: -.24 - u * .06, y: (i % 2) * .008, len: .84 + Math.sin(u * 2.5) * .5, wide: .25, turn: .12 + u * 1.32, lift: .1, color: mix(new THREE.Color(0x7a4a2a), new THREE.Color(0x5a3520), u) })),
-      ...row(9, 0, .62, (u, i) => ({ z: -.32 - u * .02, y: .03 + (i % 2) * .006, len: .44, wide: .19, turn: .1 + u * 1.15, lift: .02, color: mix(brown, deep, u * .5) })),
-      ...row(9, 0, .6, (u, i) => ({ z: -.44 + u * .08, y: .05 + (i % 2) * .006, len: .28, wide: .15, turn: .1 + u, lift: 0, color: mix(brown, gold, .55 - u * .3) })),
+      ...row(10, 0, .60, (u, i) => ({ z: -.24 - u * .07, y: (i % 2) * .008 + u * .02, len: .86 + Math.sin(u * 2.6) * .52, wide: .20, turn: .12 + u * 1.30, lift: .10, color: tint(.14 + rnd(i + 5) * .1) })),
+      ...covers(0, 12, .60, u => -.27 - u * .05, handT, .50, .30), ...covers(1, 13, .60, u => -.27 - u * .03, handT, .36, .42), ...covers(2, 14, .58, u => -.27 + u * .02, handT, .25, .55), ...covers(3, 15, .54, u => -.27 + u * .06, handT, .18, .45),
     ]);
     // The bone in front, thick near the body.
-    const bone = (pts: [number, number, number, number][]) => mesh(shadeBy(loft(pts, 12).rotateX(-Math.PI / 2), (x, y) => mix(brown, gold, .45 + y * 2 - x * .15)), plume);
-    arm.add(bone([[-.05, .28, .12, .12], [.35, .38, .11, .085], [.8, .46, .09, .065], [1.2, .44, .07, .05]])); hand.add(bone([[-.02, .44, .07, .05], [.3, .42, .055, .04], [.66, .3, .02, .02]]));
+    const bone = (pts: [number, number, number, number][]) => mesh(loft(pts, 16).rotateX(-Math.PI / 2), arms);
+    arm.add(bone([[-.08, .22, .13, .085], [.35, .35, .09, .05], [.8, .45, .07, .036], [1.2, .44, .056, .03]])); hand.add(bone([[-.02, .44, .056, .03], [.3, .42, .044, .024], [.66, .3, .016, .012]]));
+    const below = (list: Quill[]) => list.map(q => ({ ...q, y: -.012 - (q.y ?? 0) * .5, lift: -.01, color: tint(.30 + rnd(q.x * 99) * .3) }));
+    arm.add(lay(below([...covers(1, 16, 1.2, armZ, u => .03 + u * .08, .42, 0), ...covers(2, 20, 1.2, armZ, u => .03 + u * .08, .3, 0), ...covers(3, 22, 1.2, armZ, () => .05, .22, 0)]))); hand.add(lay(below([...covers(1, 11, .60, u => -.27 - u * .03, handT, .40, 0), ...covers(2, 12, .58, u => -.27 + u * .02, handT, .26, 0)])));
     for (const m of [arm, hand]) m.scale.x = s;
     inner.add(arm, outer); outer.add(hand); root.add(inner);
     return { inner, outer, s };
@@ -158,7 +170,7 @@ export function createEagle() {
     root,
     pose(t: number) {
       const f = Math.sin(t * 4.2) * (.35 + .3 * Math.max(0, Math.sin(t * .7)));
-      for (const w of wings) { w.inner.rotation.z = w.s * (f * .75 + .1); w.outer.rotation.z = w.s * (Math.sin(t * 4.2 - .7) * .4) }
+      for (const w of wings) { w.inner.rotation.z = w.s * (f * .75 + .12); w.outer.rotation.z = w.s * (Math.sin(t * 4.2 - .7) * .34 + .03) }
     },
   };
 }

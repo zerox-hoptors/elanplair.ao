@@ -1,7 +1,9 @@
 // More 3D quiz scenes. Each one shows four targets, reports a pick at once and then plays the outcome.
 import * as THREE from 'three';
 import { LETTERS, PICKS, type Arcade } from './games';
-import { createStage, mat, mesh, shadeBy, sign, stuff, yurt, type Stage } from './stage';
+import { flesh } from './beast';
+import { createPerson } from './person';
+import { createStage, mat, meadow, mesh, sea, shadeBy, sign, stuff, yurt, type Stage } from './stage';
 
 type Make = (canvas: HTMLCanvasElement, onPick: (i: number) => void) => Arcade;
 const lane = (i: number, gap: number) => (i - 1.5) * gap, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -27,14 +29,8 @@ function tap(canvas: HTMLCanvasElement, s: Stage, points: () => THREE.Vector3[],
 const where = (o: THREE.Object3D) => o.getWorldPosition(V());
 const arc = (o: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, h: number) => (u: number) => { o.position.lerpVectors(a, b, u); o.position.y += Math.sin(u * Math.PI) * h };
 
-function person(coat: number, hat = 0x7d1430) {
-  const g = new THREE.Group(), c = stuff('cloth', coat, .4, { orna: 0xffe08a, ornaSize: .42 }), skin = mat(0xc98d63), dark = stuff('leather', 0x4a2a1c, .3), gold = mat(0xffc12e);
-  const limb = (x: number, y: number, len: number, m: THREE.Material) => { const p = new THREE.Group(); p.position.set(x, y, 0); p.add(mesh(new THREE.CapsuleGeometry(.09, len, 4, 10).translate(0, -len / 2, 0), m)); g.add(p); return p };
-  const legs = [limb(-.15, .62, .42, dark), limb(.15, .62, .42, dark)], arms = [limb(-.33, 1.36, .5, c), limb(.33, 1.36, .5, c)];
-  arms[0].rotation.z = -.25; arms[1].rotation.z = .25;
-  g.add(mesh(new THREE.CylinderGeometry(.22, .4, .95, 18), c, 0, .98), mesh(new THREE.CylinderGeometry(.325, .335, .09, 18), gold, 0, .95), mesh(new THREE.SphereGeometry(.23, 18, 14), skin, 0, 1.66), mesh(new THREE.CylinderGeometry(.2, .26, .2, 18), stuff('hair', hat, .3), 0, 1.84), mesh(new THREE.TorusGeometry(.245, .045, 8, 20).rotateX(Math.PI / 2), gold, 0, 1.78));
-  return { g, legs, arms };
-}
+/** A person who looks towards +z. */
+function person(coat: number) { const g = new THREE.Group(), man = createPerson({ chapan: coat }); man.root.rotation.y = -Math.PI / 2; man.root.scale.setScalar(1.12); man.walk(0, 0); g.add(man.root); return { g, man } }
 /** Bits that fly out of a point: gold, stone or balloon scraps. */
 function burst(s: Stage, geo: THREE.BufferGeometry, m: THREE.Material, n: number) {
   const bits = Array.from({ length: n }, () => { const b = mesh(geo, m); b.visible = false; s.scene.add(b); return { b, v: V(), life: 0 } });
@@ -67,9 +63,9 @@ function painted(kind: 'foot' | 'basket', r: number) {
 export const penaltyScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 44, lift: true }), tl = timeline(), Z = -9, white = stuff('metal', 0xffffff, 1, { roughness: .35 });
   s.clearGrass((x, z) => Math.abs(x) < 15 && z > -14);
-  const field = new THREE.Mesh(new THREE.PlaneGeometry(30, 40).rotateX(-Math.PI / 2), stuff('grass', 0x5fa848, 2.6, { roughness: 1, bump: 2 })); field.position.set(0, .01, 6); field.receiveShadow = true;
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(30, 40).rotateX(-Math.PI / 2), meadow(false, 0xa8d890)); field.position.set(0, .01, 6); field.receiveShadow = true;
   s.scene.add(field);
-  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 4).rotateX(-Math.PI / 2), stuff('grass', 0x74bd58, 2.6, { roughness: 1, bump: 2 })); m.position.set(0, .015, -10 + i * 8); m.receiveShadow = true; s.scene.add(m) }
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.PlaneGeometry(30, 4).rotateX(-Math.PI / 2), meadow(false, 0xd0f0b0)); m.position.set(0, .015, -10 + i * 8); m.receiveShadow = true; s.scene.add(m) }
   for (const x of [-5.2, 5.2]) s.scene.add(mesh(new THREE.CylinderGeometry(.1, .1, 4.4, 12), white, x, 2.2, Z));
   s.scene.add(mesh(new THREE.CylinderGeometry(.1, .1, 10.6, 12).rotateZ(Math.PI / 2), white, 0, 4.4, Z), mesh(new THREE.PlaneGeometry(10.4, .12).rotateX(-Math.PI / 2), white, 0, .03, Z, false));
   const net: number[] = [];
@@ -78,13 +74,13 @@ export const penaltyScene: Make = (canvas, onPick) => {
   s.scene.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(net, 3)), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .65 })));
   camp(s, [[-17, -26], [16, -28], [3, -40]]);
   const spots = [V(-3.7, 3.3, Z), V(3.7, 3.3, Z), V(-3.7, 1.1, Z), V(3.7, 1.1, Z)], signs = spots.map((p, i) => { const l = sign(LETTERS[i], PICKS[i], 1.5); l.position.copy(p); s.scene.add(l); return l });
-  const ball = painted('foot', .36), keeper = person(0xffc12e), home = V(0, .36, -2); s.scene.add(ball, keeper.g); keeper.g.scale.setScalar(1.45);
+  const ball = painted('foot', .36), keeper = person(0xe0a01e), home = V(0, .36, -2); s.scene.add(ball, keeper.g); keeper.g.scale.setScalar(1.3);
   let active = false, pick = -1;
   const shoot = (i: number) => { if (!active) return; active = false; pick = i; onPick(i) };
   tap(canvas, s, () => signs.map(where), shoot);
   s.start((dt, t) => {
     tl.tick(dt);
-    if (active) { keeper.g.position.set(Math.sin(t * 1.8) * 1.1, Math.abs(Math.sin(t * 5)) * .07, Z + .5); keeper.g.rotation.z = 0; keeper.arms[0].rotation.z = -1.3 + Math.sin(t * 3) * .2; keeper.arms[1].rotation.z = 1.3 - Math.sin(t * 3) * .2 }
+    if (active) { keeper.g.position.set(Math.sin(t * 1.8) * 1.1, Math.abs(Math.sin(t * 5)) * .07, Z + .5); keeper.g.rotation.z = 0; const k = Math.sin(t * 3) * .15; keeper.man.walk(t * 5, .35); keeper.man.by.hips.position.y -= .06; keeper.man.both('thigh', [.35, -1, .32]); keeper.man.both('shin', [-.3, -1, .12]); keeper.man.both('arm', [.35, -.1 + k, 1]); keeper.man.both('fore', [.75, .55 + k, .5]) }
     signs.forEach((l, i) => { if (active) l.scale.setScalar(1.5 + Math.sin(t * 3 + i) * .06) });
     const w = wide(s, 1.35); s.camera.position.set(0, 2.6 + w * .5, 3.2 + 5.4 * w); s.camera.lookAt(0, 1.9, Z);
   });
@@ -93,7 +89,7 @@ export const penaltyScene: Make = (canvas, onPick) => {
     result(picked, right) {
       const goal = picked === right, to = spots[picked], from = keeper.g.position.clone(), side = goal ? -Math.sign(to.x) : Math.sign(to.x), dive = V(side * 2.7, goal ? .2 : Math.max(0, to.y - 1.7), Z + .5);
       tl.add(.55, u => { arc(ball, home, goal ? V(to.x, to.y, Z - 1) : V(to.x, to.y, Z + .9), .7)(u); ball.rotation.x -= .4 }, () => { const p = ball.position.clone(); tl.add(.8, u => { ball.position.set(p.x + (goal ? 0 : -p.x * .35 * u), Math.max(.36, p.y * (1 - u * u)), p.z + (goal ? 0 : u * 4)) }) });
-      tl.add(.5, u => { keeper.g.position.lerpVectors(from, dive, u); keeper.g.rotation.z = -side * 1.25 * u; keeper.arms[0].rotation.z = -1.3 - 1.4 * u; keeper.arms[1].rotation.z = 1.3 + 1.4 * u });
+      tl.add(.5, u => { keeper.g.position.lerpVectors(from, dive, u); keeper.g.rotation.z = -side * 1.25 * u; const e = Math.min(1, u * 2); keeper.man.both('arm', [.35 - .2 * e, -.1 + 1.1 * e, 1 - .75 * e]); keeper.man.both('fore', [.75 - .6 * e, .55 + .45 * e, .5 - .45 * e]); keeper.man.aim(side > 0 ? 'thighR' : 'thighL', [.35 + .5 * e, -1, side > 0 ? -.3 : .3]); keeper.man.aim(side > 0 ? 'shinR' : 'shinL', [-.3 - .8 * e, -1, 0]) });
       signs[picked].visible = goal; signs[right].scale.setScalar(2.1);
     },
     choose: shoot, dispose: s.dispose,
@@ -104,7 +100,7 @@ export const penaltyScene: Make = (canvas, onPick) => {
 export const basketScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 44, lift: true }), tl = timeline(), gap = 4, Z = -8;
   s.clearGrass((x, z) => Math.abs(x) < 13 && z > -13);
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 34).rotateX(-Math.PI / 2), stuff('wood', 0xe09a55, 2.6, { roughness: .45 })); floor.position.set(0, .01, 4); floor.receiveShadow = true;
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 34).rotateX(-Math.PI / 2), stuff('planks', 0xd9a066, 3.4, { roughness: .3, bump: .7 })); floor.position.set(0, .01, 4); floor.receiveShadow = true;
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.75, 48).rotateX(-Math.PI / 2), mat(0xffffff)); ring.position.set(0, .03, -1.5); s.scene.add(floor, ring);
   camp(s, [[-18, -24], [17, -26], [0, -36]]);
   const hoops = PICKS.map((c, i) => {
@@ -134,14 +130,24 @@ export const basketScene: Make = (canvas, onPick) => {
   };
 };
 
-/** Bands of a gas giant and a ring with gaps. */
+/** Smooth noise that repeats every `w` steps to the side, several octaves deep. */
+const hash = (x: number, y: number) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v) };
+function haze(x: number, y: number, w: number, deep = 4) { let r = 0, a = .5; for (let o = 0; o < deep; o++) { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), m = (q: number) => ((q % w) + w) % w + o * 57; r += a * ((hash(m(i), j) * (1 - u) + hash(m(i + 1), j) * u) * (1 - v) + (hash(m(i), j + 1) * (1 - u) + hash(m(i + 1), j + 1) * u) * v); x *= 2; y *= 2; w *= 2; a *= .5 } return r }
+const painting = (W: number, H: number, f: (u: number, v: number, out: number[]) => void) => { const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = W; c.height = H; const im = x.createImageData(W, H), o = [0, 0, 0, 255]; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { o[3] = 255; f(i / W, j / H, o); im.data.set(o, (j * W + i) * 4) } x.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t };
+/** Bands of a gas giant, torn by storms, and a ring with gaps. */
 function gas() {
-  const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = 256; c.height = 256;
-  for (let j = 0; j < 256; j++) for (let i = 0; i < 256; i += 2) { const a = i / 256 * Math.PI * 2, v = j + 5 * Math.sin(a * 3 + j * .06) + 2.5 * Math.sin(a * 7 + j * .2), k = .5 + .3 * Math.sin(v * .13) + .2 * Math.sin(v * .37 + 1); x.fillStyle = `hsl(${14 + 20 * k} ${70 - 20 * k}% ${40 + 32 * k}%)`; x.fillRect(i, j, 2, 1) }
-  x.fillStyle = '#b8402a'; x.beginPath(); x.ellipse(150, 160, 22, 9, 0, 0, 7); x.fill(); x.fillStyle = '#e88a5a'; x.beginPath(); x.ellipse(150, 160, 14, 5, 0, 0, 7); x.fill();
-  const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.wrapS = THREE.RepeatWrapping;
-  return mat(0xffffff, { map, roughness: 1 });
+  const tones = [[232, 205, 170], [201, 146, 98], [243, 226, 200], [168, 104, 66], [222, 184, 140], [240, 218, 186], [150, 98, 70], [214, 170, 124]];
+  const map = painting(640, 320, (u, v, o) => {
+    const eddy = haze(u * 10, v * 26, 10) - .47, fine = haze(u * 26, v * 70 + eddy * 3, 26, 3) - .43, du = (u - .62) * 2, dv = v - .63, spot = Math.exp(-(du * du / .006 + dv * dv / .0011)), y = (v + eddy * .055 + fine * .012) * 17 + 40, k = Math.floor(y), f = y - k, e = f * f * (3 - 2 * f), a = tones[k * 5 % 8], b = tones[(k + 1) * 5 % 8];
+    for (let c = 0; c < 3; c++) o[c] = ((a[c] * (1 - e) + b[c] * e) * (1 - spot) + [186, 82, 48][c] * spot) * (.92 + fine * .5);
+  });
+  return new THREE.MeshStandardMaterial({ map, roughness: 1 });
 }
+/** The Milky Way around everything. */
+const galaxy = () => new THREE.MeshBasicMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, map: painting(1024, 512, (u, v, o) => {
+  const mid = .42 + .16 * Math.sin(u * Math.PI * 2 + .6), d = (v - mid) / .13, cloud = haze(u * 12, v * 12, 12, 5), dust = haze(u * 18, v * 26 + 5, 18, 4), band = Math.exp(-d * d) * Math.max(0, cloud * 1.9 - .45) * (1 - .75 * Math.exp(-d * d * 7) * Math.min(1, Math.max(0, dust * 3 - 1.1))), s = hash(Math.floor(u * 1024) + 3, Math.floor(v * 512) + 9), star = s > .9975 - band * .006 ? 60 + 190 * hash(s * 999, 3) ** 3 : 0;
+  o[0] = 5 + band * 118 + star; o[1] = 6 + band * 100 + star; o[2] = 13 + band * 112 + star;
+}) });
 function ringMat() {
   const c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = c.height = 512;
   for (let r = 256; r > 180; r -= 1) { x.strokeStyle = `hsla(38,80%,${62 + 18 * Math.sin(r * .7)}%,${r > 222 && r < 228 ? 0 : .35 + .5 * Math.abs(Math.sin(r * .31))})`; x.lineWidth = 1.4; x.beginPath(); x.arc(256, 256, r - 1, 0, 7); x.stroke() }
@@ -151,18 +157,22 @@ function ringMat() {
 // ---------- Ғарыш ----------
 export const spaceScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 50, lift: true }), tl = timeline(), gap = 4.3, Z = -16;
-  s.back.visible = false; s.clearGrass(() => true); s.scene.background = new THREE.Color(0x150a2e); s.scene.fog = null;
-  const stars = new Float32Array(2700); for (let i = 0; i < 900; i++) { stars[i * 3] = (Math.random() - .5) * 180; stars[i * 3 + 1] = (Math.random() - .5) * 110; stars[i * 3 + 2] = -Math.random() * 160 }
-  const field = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(stars, 3)), new THREE.PointsMaterial({ color: 0xfff1c4, size: .32 }));
-  const planet = mesh(new THREE.SphereGeometry(13, 40, 28), gas(), 30, 15, -80, false), halo = mesh(new THREE.RingGeometry(16.5, 23, 90, 1).rotateX(1.25), ringMat(), 30, 15, -80, false);
+  s.back.visible = false; s.clearGrass(() => true); s.scene.background = new THREE.Color(0x05060d); s.scene.fog = null; s.scene.environmentIntensity = .3;
+  const stars = new Float32Array(1500); for (let i = 0; i < 500; i++) { stars[i * 3] = (Math.random() - .5) * 180; stars[i * 3 + 1] = (Math.random() - .5) * 110; stars[i * 3 + 2] = -Math.random() * 160 }
+  const dot = painting(32, 32, (u, v, o) => { const d = Math.hypot(u - .5, v - .5) * 2; o[0] = o[1] = o[2] = 255; o[3] = 255 * Math.max(0, 1 - d) ** 2 });
+  const field = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(stars, 3)), new THREE.PointsMaterial({ color: 0xdfe8ff, size: .5, map: dot, transparent: true, depthWrite: false }));
+  const heaven = new THREE.Mesh(new THREE.SphereGeometry(400, 48, 32), galaxy()); heaven.rotation.y = 2.2; s.scene.add(heaven);
+  const planet = mesh(new THREE.SphereGeometry(13, 72, 48), gas(), 30, 15, -80, false), halo = mesh(new THREE.RingGeometry(16.5, 23, 90, 1).rotateX(1.25), ringMat(), 30, 15, -80, false);
   s.scene.add(field, planet, halo);
-  const rock = new THREE.IcosahedronGeometry(1.35, 2), p = rock.getAttribute('position');
-  for (let i = 0; i < p.count; i++) { const v = V().fromBufferAttribute(p, i); v.multiplyScalar(1 + .13 * Math.sin(v.x * 4.1 + 1) + .11 * Math.sin(v.y * 5.3) + .08 * Math.cos(v.z * 6.7)); p.setXYZ(i, v.x, v.y, v.z) }
-  rock.computeVertexNormals();
-  const rocks = PICKS.map((c, i) => { const g = new THREE.Group(), r = mesh(rock, stuff('moon', [0xa895a4, 0xb89a82, 0x98a2b2, 0xb09a86][i], 1.6, { bump: 2.4, roughness: 1 })), l = sign(LETTERS[i], c, 1.7); l.position.z = 1.8; g.add(r, l); s.scene.add(g); return { g, r, l } });
-  const ship = new THREE.Group(), hull = stuff('metal', 0xf6f1e6, .6, { roughness: .3, metalness: .3, turn: 1 }), red = stuff('metal', 0xd8323a, .5, { roughness: .35 });
-  ship.add(mesh(new THREE.ConeGeometry(.42, 2, 20).rotateX(-Math.PI / 2), hull, 0, 0, -.6), mesh(new THREE.CylinderGeometry(.42, .34, 1, 20).rotateX(Math.PI / 2), hull, 0, 0, .9), mesh(new THREE.SphereGeometry(.26, 16, 12), mat(0x1466b8, { roughness: .2 }), 0, .32, -.1), mesh(new THREE.BoxGeometry(2.3, .08, .6), red, 0, -.05, .9), mesh(new THREE.BoxGeometry(.08, .8, .6), red, 0, .4, 1.1));
-  const flame = mesh(new THREE.ConeGeometry(.26, 1.2, 14).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc12e }), 0, 0, 2, false); ship.add(flame); s.scene.add(ship);
+  const rocks = PICKS.map((c, i) => { const g = new THREE.Group(), r = new THREE.Group(), l = sign(LETTERS[i], c, 1.7); void flesh('rock', r, null, stuff('moon', [0xa89c94, 0xa8876c, 0x8f97a3, 0xa0907e][i], 1.5, { bump: 1.6, roughness: 1, vertexColors: true }), (_a, _b, _c, ao, k) => k.setScalar(.25 + .85 * ao)); l.position.z = 1.9; g.add(r, l); s.scene.add(g); return { g, r, l } });
+  const ship = new THREE.Group(), hull = stuff('metal', 0xd9dce0, .9, { roughness: .38, metalness: .55, bump: .5 }), dark = stuff('metal', 0x23262b, .5, { roughness: .5, metalness: .6 }), red = stuff('metal', 0xa3222a, .6, { roughness: .4, metalness: .3 }), glow = new THREE.MeshBasicMaterial({ color: 0x9fd8ff, toneMapped: false });
+  // Body along -z: nose, cabin, engine block
+  const body = mesh(new THREE.LatheGeometry(new THREE.SplineCurve([[.001, 1.75], [.10, 1.6], [.24, 1.15], [.36, .5], [.42, -.2], [.42, -.9], [.35, -1.25]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(30).reverse(), 40).rotateX(-Math.PI / 2), hull); body.scale.y = .8;
+  const plate = (pts: [number, number][], thick: number, m: THREE.Material) => mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(q => new THREE.Vector2(...q))), { depth: thick, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 }).translate(0, 0, -thick / 2), m);
+  for (const k of [1, -1]) { const w = plate([[.3, .35], [1.5, -.75], [1.5, -1.1], [.3, -1.05]], .05, hull), tip = plate([[1.5, -.62], [1.62, -.72], [1.62, -1.3], [1.5, -1.3]], .16, red); for (const q of [w, tip]) { q.rotation.x = -Math.PI / 2; q.scale.x = k; q.position.y = -.08; ship.add(q) } const pod = mesh(new THREE.CylinderGeometry(.13, .17, 1.1, 20).rotateX(Math.PI / 2), dark, .52 * k, -.08, .85), jet = mesh(new THREE.CircleGeometry(.12, 20), glow, .52 * k, -.08, 1.405, false); ship.add(pod, jet) }
+  const fin = plate([[-.2, .25], [-1.05, .95], [-1.3, .95], [-1.15, .25]], .05, red); fin.rotation.y = Math.PI / 2; ship.add(fin);
+  const cabin = mesh(new THREE.SphereGeometry(.24, 24, 16).scale(.8, .7, 1.9), new THREE.MeshStandardMaterial({ color: 0x0a1420, roughness: .05, metalness: .6 }), 0, .2, -.62); ship.add(body, cabin, mesh(new THREE.CylinderGeometry(.34, .30, .24, 28, 1, true).rotateX(Math.PI / 2), dark, 0, 0, 1.32), mesh(new THREE.CircleGeometry(.29, 28), glow, 0, 0, 1.36, false));
+  const flame = mesh(new THREE.ConeGeometry(.24, 1.5, 24, 1, true).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5fb4ff, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), 0, 0, 2.1, false); ship.add(flame); s.scene.add(ship);
   const beam = mesh(new THREE.CylinderGeometry(.07, .07, 1, 8).rotateX(Math.PI / 2).translate(0, 0, .5), new THREE.MeshBasicMaterial({ color: 0x7dfcff }), 0, 0, 0, false); beam.visible = false; s.scene.add(beam);
   const bits = burst(s, new THREE.DodecahedronGeometry(.22), stuff('moon', 0xb09a90, .4), 26), base = PICKS.map((_, i) => V(lane(i, gap), i % 2 ? 1.1 : 2.9, Z));
   let active = false, want = 0;
@@ -189,16 +199,18 @@ export const spaceScene: Make = (canvas, onPick) => {
 /** Sewn panels of a balloon: every third one is pale. */
 function gores(shape: THREE.BufferGeometry, color: string) {
   const c = new THREE.Color(color), pale = c.clone().lerp(new THREE.Color(0xfff4d8), .82), deep = c.clone().multiplyScalar(.8);
-  return shadeBy(shape.clone(), (x, _, z) => { const k = Math.round((Math.atan2(z, x) / Math.PI / 2 + 1) * 32) % 6; return k < 2 ? pale : k === 4 ? deep : c });
+  return shadeBy(shape.clone(), (x, _, z) => { const k = Math.floor((Math.atan2(z, x) / Math.PI / 2 + 1) * 16 + .001) % 4; return k === 1 ? pale : k === 3 ? deep : c });
 }
 // ---------- Әуе шары ----------
 export const balloonScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 46, lift: true }), tl = timeline(), gap = 4.2, Z = -11;
   camp(s, [[-13, -26], [9, -30], [22, -24]]);
-  const shape = new THREE.LatheGeometry([[.28, -1.7], [.62, -1.25], [1.3, -.3], [1.55, .5], [1.35, 1.2], [.8, 1.72], [.001, 1.9]].map(([x, y]) => new THREE.Vector2(x, y)), 32);
+  const shape = new THREE.LatheGeometry(new THREE.SplineCurve([[.30, -1.72], [.60, -1.28], [1.24, -.4], [1.55, .45], [1.40, 1.2], [.86, 1.72], [.3, 1.9], [.001, 1.92]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(40).map(v => new THREE.Vector2(Math.max(.001, v.x), v.y)), 128);
+  // Every gore swells between its seams.
+  { const p = shape.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + .028 * Math.abs(Math.sin(Math.atan2(p.getZ(i), p.getX(i)) * 8)) * Math.sin((p.getY(i) + 1.72) / 3.64 * Math.PI); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k) } shape.computeVertexNormals() }
   const set = PICKS.map((c, i) => {
     const g = new THREE.Group(), l = sign(LETTERS[i], c, 1.5), wood = stuff('wood', 0xb06a34, .34), wicker = stuff('cloth', 0xc98a48, .5, { bump: 3 }); l.position.set(0, .45, 1.75);
-    g.add(mesh(gores(shape, c), stuff('cloth', 0xffffff, .5, { side: THREE.DoubleSide, roughness: .55, vertexColors: true, bump: .5 })), mesh(new THREE.CylinderGeometry(1.545, 1.5, .5, 40, 1, true), stuff('felt', 0xfff1cf, .6, { orna: c, ornaSize: .56 }), 0, .32), mesh(new THREE.TorusGeometry(1.52, .09, 8, 40).rotateX(Math.PI / 2), stuff('hair', 0xffc94a, .3), 0, .6), mesh(new THREE.BoxGeometry(.75, .5, .75), wicker, 0, -2.75), l);
+    g.add(mesh(gores(shape, c), stuff('cloth', 0xffffff, .3, { side: THREE.DoubleSide, roughness: .5, vertexColors: true, bump: .3 })), mesh(new THREE.CylinderGeometry(1.60, 1.575, .5, 64, 1, true), stuff('felt', 0xfff1cf, .6, { orna: c, ornaSize: .56 }), 0, .32), mesh(new THREE.TorusGeometry(1.60, .05, 8, 64).rotateX(Math.PI / 2), stuff('hair', 0xffc94a, .3), 0, .6), mesh(new THREE.BoxGeometry(.75, .5, .75), wicker, 0, -2.75), l);
     for (const x of [-.3, .3]) for (const z of [-.3, .3]) g.add(mesh(new THREE.CylinderGeometry(.02, .02, 1.05, 5), wood, x, -2.1, z));
     s.scene.add(g); return { g, l, up: 0 };
   });
@@ -222,22 +234,30 @@ export const balloonScene: Make = (canvas, onPick) => {
 export const bridgeScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 46, lift: true }), tl = timeline(), gap = 2.7, STEP = 9;
   s.clearGrass((x, z) => Math.abs(x) < 60 && z > -400);
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(500, 500).rotateX(-Math.PI / 2), stuff('water', 0x3aa3bf, 3.4, { roughness: .16, world: true, bump: 1.4 })); water.position.y = .02; water.receiveShadow = true; s.scene.add(water);
+  const lake = sea(), water = new THREE.Mesh(new THREE.PlaneGeometry(700, 700).rotateX(-Math.PI / 2), lake.m); water.position.y = .02; water.receiveShadow = true; s.scene.add(water);
   const world = new THREE.Group(); s.scene.add(world);
-  const banks = [0, 1, 2].map(i => { const g = new THREE.Group(); g.add(mesh(new THREE.CylinderGeometry(6.6, 7.2, .7, 40).scale(1, 1, .32), stuff('grass', 0x8dbb4e, 2, { roughness: 1, bump: 2 }), 0, .2)); const y = yurt(.55); y.position.set(i % 2 ? 5 : -5, .5, -.4); g.add(y); world.add(g); return g });
-  const pads = PICKS.map((c, i) => { const g = new THREE.Group(), l = sign(LETTERS[i], c, 1.15); l.position.y = 1.15; g.add(mesh(new THREE.CylinderGeometry(.95, 1.1, .45, 9), stuff('stone', 0xd0c2b6, 1.2, { roughness: 1, bump: 2.4 })), mesh(new THREE.TorusGeometry(.9, .07, 8, 30).rotateX(Math.PI / 2), mat(c), 0, .24), l); world.add(g); return { g, l } });
+  const boulder = (to: THREE.Object3D, x: number, y: number, z: number, k: number, flat: number, turn: number, tone = 0x7d776e) => { const o = new THREE.Group(); void flesh('rock', o, null, stuff('stone', tone, 1.1, { bump: 1.8, roughness: .95, vertexColors: true }), (_a, _b, _c, ao, c) => c.setScalar(.35 + .7 * ao)); o.position.set(x, y, z); o.scale.set(k, k * flat, k); o.rotation.y = turn; to.add(o); return o };
+  // Islands with a ragged shore and boulders in the shallows
+  const banks = [0, 1, 2].map(i => {
+    const g = new THREE.Group(), l = new THREE.LatheGeometry(new THREE.SplineCurve([[.001, .56], [4.6, .56], [6, .5], [6.7, .25], [7.1, -.1], [7.6, -.7]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(24).reverse(), 90), p = l.attributes.position;
+    for (let q = 0; q < p.count; q++) { const a = Math.atan2(p.getZ(q), p.getX(q)), k = 1 + .05 * Math.sin(a * 3 + i * 2) + .035 * Math.sin(a * 7 + i) + .02 * Math.sin(a * 17); p.setX(q, p.getX(q) * k); p.setZ(q, p.getZ(q) * k * .34) }
+    l.computeVertexNormals(); g.add(mesh(l, meadow()));
+    for (let q = 0; q < 9; q++) { const a = q * 2.4 + i, c = Math.cos(a), d = Math.sin(a); if (d < .35 || Math.abs(c) > .55) boulder(g, c * 6.6, .05, d * 2.25, .16 + (q * 7 % 5) * .07, .7, q * 1.3) }
+    const y = yurt(.55); y.position.set(i % 2 ? 5 : -5, .5, -.4); g.add(y); world.add(g); return g;
+  });
+  const pads = PICKS.map((c, i) => { const g = new THREE.Group(), l = sign(LETTERS[i], c, 1.15); l.position.y = 1.15; boulder(g, 0, -.16, 0, .92, .42, i * 1.7, 0x7d776e); g.add(mesh(new THREE.TorusGeometry(.84, .035, 8, 40).rotateX(Math.PI / 2), stuff('hair', c, .3), 0, .2), l); world.add(g); return { g, l } });
   const me = person(0x1466b8); world.add(me.g);
   const splash = burst(s, new THREE.SphereGeometry(.1, 8, 6), mat(0xd8f3ff), 26);
   let active = false, base = 0, ahead = false, look = 0;
   const shoot = (i: number) => { if (!active) return; active = false; onPick(i) };
   tap(canvas, s, () => pads.map(b => where(b.l)), shoot);
-  const jump = (to: THREE.Vector3, then?: () => void, wait = 0) => { let from: THREE.Vector3 | null = null; tl.add(.5, u => { from ??= me.g.position.clone(); arc(me.g, from, to, 1.3)(u); me.arms[0].rotation.z = -.25 - Math.sin(u * Math.PI) * 2; me.arms[1].rotation.z = .25 + Math.sin(u * Math.PI) * 2; me.legs[0].rotation.x = Math.sin(u * Math.PI) * .7; me.legs[1].rotation.x = -Math.sin(u * Math.PI) * .7 }, then, wait) };
+  const jump = (to: THREE.Vector3, then?: () => void, wait = 0) => { let from: THREE.Vector3 | null = null; tl.add(.5, u => { from ??= me.g.position.clone(); arc(me.g, from, to, 1.3)(u); const e = Math.sin(u * Math.PI), m = me.man; m.walk(0, 0); m.both('arm', [.25, -1 + 1.5 * e, .22 + .7 * e]); m.both('fore', [.3, -1 + 1.7 * e, .1 + .5 * e]); m.aim('thighL', [.95 * e, -1, .08]); m.aim('shinL', [-.35 * e, -1, .05]); m.aim('thighR', [-.45 * e, -1, -.08]); m.aim('shinR', [-1.1 * e, -1, -.05]); m.by.spine.rotation.z = -.16 * e }, then, wait) };
   s.start((dt, t) => {
     tl.tick(dt); splash.tick(dt);
     pads.forEach((b, i) => { if (active) b.g.position.y = .15 + Math.sin(t * 1.6 + i) * .05 });
     look += (-base * STEP - look) * Math.min(1, dt * 2.5);
     const w = wide(s, 1.3); s.camera.position.set(0, 4.4 * w, look + 3 + 5.4 * w); s.camera.lookAt(0, .4, look - 4.4);
-    s.back.position.z = look; water.position.z = look;
+    s.back.position.z = look; water.position.z = look; lake.time.value = t;
   });
   return {
     next() {
@@ -262,15 +282,20 @@ export const bridgeScene: Make = (canvas, onPick) => {
 export const chestScene: Make = (canvas, onPick) => {
   const s = createStage(canvas, { fov: 42, lift: true }), tl = timeline(), gap = 2.9;
   s.clearGrass((x, z) => x * x / 80 + z * z / 40 < 1); camp(s, [[-12, -17], [11, -19], [0, -27]]);
+  const fringe = new THREE.CylinderGeometry(.018, .008, .34, 5).rotateZ(Math.PI / 2), thread = mat(0xeadfc4, { roughness: 1 });
   const rug = mesh(new THREE.BoxGeometry(13.4, .08, 6), stuff('felt', 0x7d1430, 1.2), 0, .04, 0), trim = mesh(new THREE.BoxGeometry(12.6, .09, 5.2), stuff('felt', 0xc8262f, 1.2, { orna: 0xffd98a, ornaSize: 1.3 }), 0, .05, 0); rug.receiveShadow = trim.receiveShadow = true; s.scene.add(rug, trim);
-  for (let i = 0; i < 9; i++) for (const z of [-2.1, 2.1]) s.scene.add(mesh(new THREE.BoxGeometry(.6, .1, .6).rotateY(Math.PI / 4), mat(0xffc12e), -5.6 + i * 1.4, .055, z, false));
-  const wood = stuff('wood', 0xb8682f, 1.1, { turn: 1, bump: 2 }), gold = stuff('metal', 0xffc531, .7, { metalness: .5, roughness: .28 });
+  for (const x of [-6.75, 6.75]) for (let i = 0; i < 60; i++) s.scene.add(mesh(fringe, thread, x, .05, -2.95 + i * .1, false));
+  const wood = stuff('planks', 0x8f5a30, 1.5, { turn: 1, bump: 2 }), iron = stuff('metal', 0x6b6660, .7, { metalness: .85, roughness: .42 }), gold = stuff('metal', 0xffc531, .7, { metalness: .5, roughness: .28 });
   const chests = PICKS.map((c, i) => {
     const g = new THREE.Group(), lid = new THREE.Group(), l = sign(LETTERS[i], c, 1.15); lid.position.set(0, .95, -.6);
     g.add(mesh(new THREE.BoxGeometry(1.9, .9, 1.2), wood, 0, .5), mesh(new THREE.BoxGeometry(1.7, .04, 1), mat(0x2b120a), 0, .94, 0, false));
     lid.add(mesh(new THREE.CylinderGeometry(.6, .6, 1.9, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(0, 0, .6), wood));
-    for (const x of [-.65, .65]) { g.add(mesh(new THREE.BoxGeometry(.16, .92, 1.24), gold, x, .5)); lid.add(mesh(new THREE.CylinderGeometry(.62, .62, .16, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(x, 0, .6), gold)) }
-    const heap = mesh(new THREE.SphereGeometry(.75, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .45, .6), gold, 0, .93); heap.visible = false; l.position.set(0, .62, .95); g.add(lid, heap, l); g.position.x = lane(i, gap); s.scene.add(g); return { g, lid, l, heap };
+    for (const x of [-.65, .65]) { g.add(mesh(new THREE.BoxGeometry(.16, .92, 1.24), iron, x, .5)); lid.add(mesh(new THREE.CylinderGeometry(.62, .62, .16, 24, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).translate(x, 0, .6), iron)); for (let k = 0; k < 4; k++) for (const e of [.045, -.045]) g.add(mesh(new THREE.SphereGeometry(.024, 8, 6), iron, x + e, .16 + k * .22, .622, false)) }
+    g.add(mesh(new THREE.BoxGeometry(.26, .3, .05), gold, 0, .82, .62), mesh(new THREE.BoxGeometry(1.94, .07, 1.25), iron, 0, .09));
+    // A real heap: coins that lie on each other
+    const heap = new THREE.InstancedMesh(new THREE.CylinderGeometry(.115, .115, .022, 18), gold, 150), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), one = V(1, 1, 1); heap.castShadow = heap.receiveShadow = true; heap.position.y = .9;
+    for (let k = 0; k < 150; k++) { const x = (Math.random() * 2 - 1) * .78, z = (Math.random() * 2 - 1) * .43, y = .30 * (1 - (x / .85) ** 2) * (1 - (z / .5) ** 2) - Math.random() * .03; heap.setMatrixAt(k, M.compose(V(x, y, z), Q.setFromEuler(E.set((Math.random() - .5) * 1.1, Math.random() * 6, (Math.random() - .5) * 1.1)), one)) }
+    heap.visible = false; l.position.set(0, .62, .95); g.add(lid, heap, l); g.position.x = lane(i, gap); s.scene.add(g); return { g, lid, l, heap };
   });
   const coins = burst(s, new THREE.CylinderGeometry(.14, .14, .04, 14), gold, 40), dust = burst(s, new THREE.SphereGeometry(.1, 6, 5), mat(0x9a8a80), 14);
   let active = false;

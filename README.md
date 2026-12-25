@@ -42,3 +42,6 @@ npm test && npm run check && npm run build
 
 ## Құрылымы
 `src/` — интерфейс, `src/three/` — 3D дүние, `src/games/` — ойындар, `src/offline.tsx` + `vite.offline.mjs` — жүктелетін HTML файл, `src/bank.ts` — сұрақ банкі, `shared/docs.js` — ресми құжат қалыптары, `server/` — API мен ЖИ, `api/index.js` — Vercel кіру нүктесі.
+
+## Алғыс
+Адам денесі мен терісі: MakeHuman (CC0). Аспан, ағаш, тас, топырақ, металл фотолары: Poly Haven, ambientCG (CC0). Карта деректері: OpenStreetMap, Overture Maps, Natural Earth, Mapzen. Қалған мүсіндер мен суреттер `scripts/` ішіндегі скрипттермен жасалған.
