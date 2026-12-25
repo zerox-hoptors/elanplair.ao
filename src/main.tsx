@@ -6,7 +6,7 @@ import './tex.css';
 import './tex';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Bot, DoorOpen, FileText, FolderOpen, Gamepad2, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';
+import { BookOpen, Bot, CreditCard, DoorOpen, FileText, FolderOpen, Gamepad2, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';
 import { App, call, go, useRoute, type Status, type User } from './api';
 import { Avatar, Logo, Note, Ornament, Spin } from './ui';
 import { Landing, Login } from './pages/Landing';
@@ -22,13 +22,17 @@ import './media/sheet.css';
 import './media/media.css';
 import { QrPage } from './pages/Qr';
 import { Profile } from './pages/Profile';
+import './lessons.css';
+import { LessonPage, LessonsPage, Open } from './pages/Lessons';
+import { PricePage } from './pages/Price';
+import { Pult, Teach } from './pages/Teach';
 import { Chat, Photos } from './pages/Ai';
 
 const Quest = lazy(() => import('./pages/Quest').then(m => ({ default: m.QuestHost }))), QuestJoin = lazy(() => import('./pages/Quest').then(m => ({ default: m.QuestJoin })));
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin }))), Tools = lazy(() => import('./pages/Tools').then(m => ({ default: m.Tools })));
-const NAV = [['', [['app', 'Басты бет', Home]]], ['Жасау', [['studio', 'Құжат құрау', FileText], ['ai', 'Барлық құрал', Sparkles], ['chat', 'ЖИ көмекші', Bot]]], ['Сыныпта', [['games', 'Ойындар', Gamepad2], ['games/live', 'Тірі жарыс', Radio], ['games/quest', '3D квест', DoorOpen], ['tools', 'Сынып құралдары', TimerReset], ['qr', 'QR код жасау', QrCode]]], ['Сақталған', [['mine', 'Материалдарым', FolderOpen], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image]]]] as const;
-/** The four places a teacher opens most, always at the thumb on a phone. */
-const DOCK = [['app', 'Басты', Home], ['ai', 'Құралдар', Sparkles], ['games', 'Ойындар', Gamepad2], ['mine', 'Менікі', FolderOpen]] as const;
+const NAV = [['', [['app', 'Басты бет', Home], ['lessons', 'Дайын сабақтар', BookOpen], ['price', 'Жазылым', CreditCard]]], ['Жасау', [['studio', 'Құжат құрау', FileText], ['ai', 'Барлық құрал', Sparkles], ['chat', 'ЖИ көмекші', Bot]]], ['Сыныпта', [['games', 'Ойындар', Gamepad2], ['games/live', 'Тірі жарыс', Radio], ['games/quest', '3D квест', DoorOpen], ['tools', 'Сынып құралдары', TimerReset], ['qr', 'QR код жасау', QrCode]]], ['Сақталған', [['mine', 'Материалдарым', FolderOpen], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image]]]] as const;
+/** The places a teacher opens most, always at the thumb on a phone. */
+const DOCK = [['app', 'Басты', Home], ['lessons', 'Сабақтар', BookOpen], ['ai', 'Құралдар', Sparkles], ['games', 'Ойындар', Gamepad2], ['mine', 'Менікі', FolderOpen]] as const;
 
 function Root() {
   const [page, id, sub] = useRoute(), [user, setUser] = useState<User | null | undefined>(undefined), [status, setStatus] = useState<Status>({ db: true, ai: false, admin: true }), [msg, setMsg] = useState<{ s: string; bad?: boolean; n: number } | null>(null), [open, setOpen] = useState(false);
@@ -41,7 +45,7 @@ function Root() {
   useEffect(() => { reload() }, [reload]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4500); return () => clearTimeout(t) }, [msg]);
   useEffect(() => setOpen(false), [page, id, sub]);
-  const open2 = ['', 'login', 'play', 'arena', 'join', 'q'].includes(page);
+  const open2 = ['', 'login', 'play', 'arena', 'join', 'q', 'lessons', 'lesson', 'board', 'pult'].includes(page);
   useEffect(() => { if (user === null && !open2) go('login'); if (user && page === 'login') go('app') }, [user, page, open2]);
 
   let view;
@@ -49,14 +53,18 @@ function Root() {
   else if (page === 'join') view = <Join key={id} code={id || ''} />;
   else if (page === 'q') view = <Suspense fallback={<Spin />}><QuestJoin key={id} code={id || ''} /></Suspense>;
   else if (page === 'arena') view = <Arena open />;
+  else if (page === 'pult') view = <Pult key={id} token={id || ''} />;
   else if (user === undefined) view = <Spin />;
   else if (!page) view = <Landing />;
+  else if (page === 'board') view = <Teach key={id} id={id || ''} />;
+  else if (!user && page === 'lessons') view = <Open><LessonsPage g={id} s={sub} /></Open>;
+  else if (!user && page === 'lesson') view = <Open><LessonPage key={id} id={id || ''} /></Open>;
   else if (!user) view = <Login />;
   else if (page === 'quest') view = <Suspense fallback={<Spin />}><Quest key={id} id={id} /></Suspense>;
   else if (page === 'live') view = <Host key={id} id={id} />;
   else {
-    const body = page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'mine' ? <MinePage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'ai' ? <AiTools /> : page === 'make' ? <Make tool={id as Tool} id={sub} /> : page === 'year' ? <Year /> : page === 'pack' ? <Pack /> : page === 'open' ? <OpenLesson /> : page === 'summary' ? <Summary /> : page === 'qr' ? <QrPage /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
-    const here = page === 'doc' ? 'studio' : page === 'game' ? 'games' : page === 'games' && (id === 'live' || id === 'quest') ? 'games/' + id : ['make', 'year', 'pack', 'open', 'summary'].includes(page) ? 'ai' : page || 'app';
+    const body = page === 'lessons' ? <LessonsPage g={id} s={sub} /> : page === 'lesson' ? <LessonPage key={id} id={id || ''} /> : page === 'price' ? <PricePage first={id} /> : page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'mine' ? <MinePage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'ai' ? <AiTools /> : page === 'make' ? <Make tool={id as Tool} id={sub} /> : page === 'year' ? <Year /> : page === 'pack' ? <Pack /> : page === 'open' ? <OpenLesson /> : page === 'summary' ? <Summary /> : page === 'qr' ? <QrPage /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
+    const here = page === 'lesson' ? 'lessons' : page === 'doc' ? 'studio' : page === 'game' ? 'games' : page === 'games' && (id === 'live' || id === 'quest') ? 'games/' + id : ['make', 'year', 'pack', 'open', 'summary'].includes(page) ? 'ai' : page || 'app';
     view = <div className="shell"><div className="phonebar"><Logo /></div>
       <nav className={open ? 'side open' : 'side'} aria-label="Негізгі мәзір"><a href="#/" className="home"><Logo /></a><Ornament />
         <ul>{NAV.map(([group, items]) => <li key={group}>{group && <span>{group}</span>}<ul>{items.map(([p, name, I]) => <li key={p}><a href={'#/' + p} aria-current={here === p ? 'page' : undefined}><I size={19} />{name}</a></li>)}{!group && user.role === 'admin' && <li><a href="#/admin" aria-current={here === 'admin' ? 'page' : undefined}><ShieldCheck size={19} />Әкімші</a></li>}</ul></li>)}</ul>

@@ -18,11 +18,11 @@ function useHtml() {
   return { busy, save: async (set: GameSet, mode = '') => { setBusy(true); try { await saveHtml(set, mode); toast('HTML файл жүктелді. Ол интернетсіз де ашылады.') } catch (e) { toast((e as Error).message, true) } setBusy(false) } };
 }
 /** Starts a game on the board that pupils join by QR or code. */
-function LiveButton({ set, className = 'btn', text = 'Тірі жарыс' }: { set: () => GameSet; className?: string; text?: string }) { const [s, setS] = useState<GameSet | null>(null); return <><button className={className} onClick={() => setS(set())}><Radio size={18} />{text}</button>{s && <LiveStart set={s} close={() => setS(null)} />}</> }
+export function LiveButton({ set, className = 'btn', text = 'Тірі жарыс' }: { set: () => GameSet; className?: string; text?: string }) { const [s, setS] = useState<GameSet | null>(null); return <><button className={className} onClick={() => setS(set())}><Radio size={18} />{text}</button>{s && <LiveStart set={s} close={() => setS(null)} />}</> }
 const QuestStart = lazy(() => import('./Quest').then(m => ({ default: m.QuestStart }))), QuestList = lazy(() => import('./Quest').then(m => ({ default: m.QuestList })));
 /** Teams escape from 3D rooms by answering the same questions. */
-function QuestButton({ set, className = 'btn', text = '3D квест' }: { set: () => GameSet; className?: string; text?: string }) { const [s, setS] = useState<GameSet | null>(null); return <><button className={className} onClick={() => setS(set())}><DoorOpen size={18} />{text}</button>{s && <Suspense fallback={null}><QuestStart set={s} close={() => setS(null)} /></Suspense>}</> }
-const Html = ({ set, plain }: { set: GameSet; plain?: boolean }) => { const h = useHtml(); return <button className={'btn' + (plain ? ' plain' : '')} disabled={h.busy} onClick={() => h.save(set)}>{h.busy ? <Loader2 className="turn" size={18} /> : <Download size={18} />}HTML жүктеу</button> };
+export function QuestButton({ set, className = 'btn', text = '3D квест' }: { set: () => GameSet; className?: string; text?: string }) { const [s, setS] = useState<GameSet | null>(null); return <><button className={className} onClick={() => setS(set())}><DoorOpen size={18} />{text}</button>{s && <Suspense fallback={null}><QuestStart set={s} close={() => setS(null)} /></Suspense>}</> }
+export const Html = ({ set, plain }: { set: GameSet; plain?: boolean }) => { const h = useHtml(); return <button className={'btn' + (plain ? ' plain' : '')} disabled={h.busy} onClick={() => h.save(set)}>{h.busy ? <Loader2 className="turn" size={18} /> : <Download size={18} />}HTML жүктеу</button> };
 type Brief = { objective: string; goal: string; section: string; quarter: string; level: string; source: string; notes: string };
 const EMPTY: Brief = { objective: '', goal: '', section: '', quarter: '', level: 'mixed', source: '', notes: '' };
 const LESSONS = ['ҚМЖ', 'Ашық сабақ'];

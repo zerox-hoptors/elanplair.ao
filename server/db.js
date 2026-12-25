@@ -22,6 +22,14 @@ const SCHEMA = [
   'CREATE TABLE IF NOT EXISTS quest_players (id TEXT PRIMARY KEY, game TEXT NOT NULL REFERENCES quest(id) ON DELETE CASCADE, name TEXT NOT NULL, avatar TEXT NOT NULL, team INTEGER NOT NULL, seen INTEGER NOT NULL, joined INTEGER NOT NULL, correct INTEGER NOT NULL DEFAULT 0, wrong INTEGER NOT NULL DEFAULT 0, opened INTEGER NOT NULL DEFAULT 0, froze INTEGER NOT NULL DEFAULT 0)',
   'CREATE INDEX IF NOT EXISTS quest_players_idx ON quest_players(game, team)',
   "CREATE TABLE IF NOT EXISTS quest_tasks (game TEXT NOT NULL REFERENCES quest(id) ON DELETE CASCADE, team INTEGER NOT NULL, task INTEGER NOT NULL, wrong INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, wait INTEGER NOT NULL DEFAULT 0, help INTEGER NOT NULL DEFAULT 0, who TEXT NOT NULL DEFAULT '', how TEXT NOT NULL DEFAULT '', done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(game, team, task))",
+  'CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, code TEXT NOT NULL, grades TEXT NOT NULL, period TEXT NOT NULL, amount INTEGER NOT NULL, payer TEXT NOT NULL, receipt TEXT NOT NULL, status TEXT NOT NULL, note TEXT NOT NULL, created INTEGER NOT NULL, sent INTEGER NOT NULL, decided INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS orders_user_idx ON orders(user_id, created)',
+  'CREATE INDEX IF NOT EXISTS orders_status_idx ON orders(status, sent)',
+  'CREATE TABLE IF NOT EXISTS access (user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, grade INTEGER NOT NULL, until INTEGER NOT NULL, PRIMARY KEY(user_id, grade))',
+  'CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY, grade INTEGER NOT NULL,topic TEXT NOT NULL, content TEXT NOT NULL, model TEXT NOT NULL, created INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS lessons_grade_idx ON lessons(grade)',
+  "CREATE TABLE IF NOT EXISTS lesson_notes (id TEXT PRIMARY KEY, lesson TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, text TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS boards (token TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE, step INTEGER NOT NULL, total INTEGER NOT NULL, open INTEGER NOT NULL DEFAULT 0, say TEXT NOT NULL DEFAULT '{}', phone INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)",
   'CREATE INDEX IF NOT EXISTS sessions_user_idx ON sessions(user_id)',
   'CREATE INDEX IF NOT EXISTS materials_owner_idx ON materials(owner)',
   'CREATE INDEX IF NOT EXISTS attachments_owner_idx ON attachments(owner)',
@@ -32,7 +40,7 @@ export async function openDb(url, authToken) {
   // A whole class asks at once; the default of 20 parallel queries made pupils queue.
   const client = createClient({ url, authToken, concurrency: 100 });
   // Every new server instance starts here, so a ready database costs one short question.
-  try { await client.execute('SELECT auto,next,(SELECT done FROM quest_tasks LIMIT 1) FROM live LIMIT 0') } catch {
+  try { await client.execute('SELECT auto,next,(SELECT done FROM quest_tasks LIMIT 1),(SELECT until FROM access LIMIT 1),(SELECT step FROM boards LIMIT 1) FROM live LIMIT 0') } catch {
     await client.batch(SCHEMA, 'write');
     // Databases made before these columns existed.
     for (const c of ['auto', 'next']) try { await client.execute(`ALTER TABLE live ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`) } catch (e) { if (!/duplicate column/i.test(e?.message || '')) throw e }

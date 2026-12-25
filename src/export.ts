@@ -45,7 +45,7 @@ export function toMarkdown(blocks: Block[]) {
 export const runs = (s: string) => s.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map(x => x.startsWith('**') && x.endsWith('**') && x.length > 4 ? { b: true, s: x.slice(2, -2) } : { b: false, s: x });
 export const isWide = (b: Block[]) => b.some(x => x.t === 'table' && x.rows[0].length >= 5);
 export const widths = (n: number) => n === 2 ? [30, 70] : n === 5 ? [14, 30, 24, 18, 14] : n === 7 ? [5, 17, 22, 23, 9, 12, 12] : Array(n).fill(100 / n);
-const fileName = (s: string) => s.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 90) || 'Elainplair-ai';
+export const fileName = (s: string) => s.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 90) || 'Elainplair-ai';
 export const photoUrl = (id: string) => '/api/photo?id=' + encodeURIComponent(id);
 
 export function save(blob: Blob, name: string) {
