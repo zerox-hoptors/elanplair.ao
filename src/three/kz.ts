@@ -220,6 +220,7 @@ export function kzScene(canvas: HTMLCanvasElement, on: MapOn): MapScene {
     party(k: string) { const [a, b] = spot(k); burst = 0; for (const f of fly) { f.p.set(a, heightAt(a, b) + 1.2, b); const w = Math.random() * 6.3, r = 1 + Math.random() * 2; f.v.set(Math.cos(w) * r, 3 + Math.random() * 3, Math.sin(w) * r) } },
     cloud,
     zoom(k: number) { zoom *= k; clamp() },
+    pause(on: boolean) { if (on) s.pause(); else s.resume() },
     dispose() { alive = false; canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up); canvas.removeEventListener('pointercancel', up); canvas.removeEventListener('wheel', wheel); glow.dispose(); s.dispose() },
   };
 }

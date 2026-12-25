@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Minus, Plus, Shuffle } from 'lucide-react';
+import { DoorOpen, Minus, Plus, Shuffle } from 'lucide-react';
 import { shuffle, type Question } from '../bank';
+import { roomOf } from '../three/inside';
 import type { MapOn, MapScene, Paint } from '../three/mapscene';
 import { Answers, best, TEAM, useKey } from './ask';
 import type { GameProps } from './flat';
+import { Inside } from './Inside';
 import { beep } from './list';
 
 export type Plan = { kind: 'trip' | 'find' | 'look'; teams: number; goal: number; own: boolean };
@@ -34,6 +36,7 @@ export function Board({ set, done, plan, leave, geo }: GameProps & { plan: Plan;
   const { kind, teams, goal } = plan, solo = teams === 1, canvas = useRef<HTMLCanvasElement>(null), scene = useRef<MapScene>(undefined), [bad, setBad] = useState(false);
   const [open, setOpen] = useState<Record<string, number>>(() => kind === 'look' ? Object.fromEntries(geo.ids.map(x => [x, 0])) : {}), [step, setStep] = useState<Step>('choose'), [at, setAt] = useState(''), [turn, setTurn] = useState(0), [over, setOver] = useState('');
   const [q, setQ] = useState<Question | null>(null), [picked, setPicked] = useState<number | null>(null), [off, setOff] = useState<number[]>([]), [row, setRow] = useState(0), [help, setHelp] = useState<number[]>(() => Array(teams).fill(0));
+  const [within, setWithin] = useState(''), enter = (id: string) => { scene.current?.pause(true); setWithin(id) }, exit = () => { setWithin(''); scene.current?.pause(false); setTimeout(() => { if (live.current) document.querySelector<HTMLElement>('.kzin')?.focus() }) };
   const deck = useRef({ list: shuffle(set.questions), i: 0 }), tries = useRef<Record<string, number>>({}), first = useRef(0), asked = useRef(0), live = useRef(true);
   // «Өңірді тап»
   const order = useMemo(() => shuffle(geo.ids).slice(0, goal), []), [n, setN] = useState(0), [miss, setMiss] = useState<string[]>([]), [pts, setPts] = useState<number[]>(() => Array(teams).fill(0));
@@ -71,7 +74,7 @@ export function Board({ set, done, plan, leave, geo }: GameProps & { plan: Plan;
     } else { tries.current[at] = (tries.current[at] || 0) + 1; s.cloud(at, true); setRow(0) }
   };
   const half = () => { if (!q || off.length) return; setOff(shuffle(q.options.map((_, i) => i).filter(i => i !== q.answer)).slice(0, 2)); setHelp(h => h.map((x, i) => i === turn ? x - 1 : x)) };
-  useKey(e => { const i = ['1', '2', '3', '4'].indexOf(e.key); if (i >= 0 && step === 'ask' && !off.includes(i)) answer(i) });
+  useKey(e => { if (within) return; const i = ['1', '2', '3', '4'].indexOf(e.key); if (i >= 0 && step === 'ask' && !off.includes(i)) answer(i) });
   const finish = () => done(solo ? { score: first.current, max: Math.max(goal, asked.current && count), text: `Ашылған ${say1.one}: ${count}. Соның ${first.current}-і бірінші жауаптан ашылды.` } : { score: 0, max: 0, text: `${best(won)}. ${won.map((w, i) => `${TEAM[i]}: ${w}`).join(', ')}` });
   const onward = () => {
     if (step === 'told' && picked === q?.answer) { setStep('card'); scene.current?.look(at, low()); return }
@@ -92,14 +95,15 @@ export function Board({ set, done, plan, leave, geo }: GameProps & { plan: Plan;
     setN(n + 1); setMiss([]); setAt(''); setPicked(null); if (!solo) setTurn((turn + 1) % teams); setStep('choose'); scene.current?.overview();
   };
   if (bad) return <p className="note bad nogl">Бұл құрылғыда 3D графика (WebGL) қосылмаған. Браузерді жаңартыңыз немесе 2D ойындарды таңдаңыз.</p>;
-  const all = geo.ids.map(id => ({ id, name: geo.name(id) })).sort((a, b) => a.name.localeCompare(b.name, 'kk')), left = all.filter(x => !(x.id in open)), numbers = kind === 'find' ? pts : won;
+  const all = geo.ids.map(id => ({ id, name: geo.name(id) })).sort((a, b) => a.name.localeCompare(b.name, 'kk')), left = all.filter(x => !(x.id in open)), rooms = all.filter(x => roomOf(x.id)), numbers = kind === 'find' ? pts : won;
   const say = kind === 'look' ? `${say1.it} басыңыз` : kind === 'find' ? <>{geo.name(order[n])} <em>қайда?</em></> : Object.keys(tries.current).length && !left.some(x => !tries.current[x.id]) ? `Бұлтты ${say1.many} қайта ашып көріңіз` : `Қай ${say1.to} ұшамыз?`;
   return <div className="deep kz"><canvas ref={canvas} aria-label={geo.label} />
     <div className="hud top">{kind !== 'look' && <div className="kzbar">{solo ? <><span>{kind === 'find' ? `${n + 1} / ${order.length}` : `${Math.min(count, goal)} / ${goal} ${say1.one}`}</span><i><u style={{ width: (kind === 'find' ? n : Math.min(count, goal)) / goal * 100 + '%' }} /></i></> : numbers.map((x, i) => <b key={i} className={'k' + i + (i === turn ? ' on' : '')}>{TEAM[i]} <span>{x}</span></b>)}</div>}
       {(step === 'choose' || step === 'fly') && <h2 aria-live="polite">{!solo && step === 'choose' && kind !== 'look' && <em>{TEAM[turn]} топ: </em>}{step === 'fly' ? geo.name(at) : say}</h2>}{step === 'ask' || step === 'told' && kind === 'trip' ? <h2>{q!.q}</h2> : null}
       {step === 'choose' && <p className="kzover">{kind === 'find' ? miss.length ? `Бұл ${geo.name(miss[0])}. Тағы бір мүмкіндік бар.` : ' ' : over ? geo.name(over) + (kind === 'trip' && over in open ? ' ашылған' : '') : ' '}</p>}</div>
     {step === 'choose' && <div className="kzzoom"><button aria-label="Жақындату" onClick={() => scene.current?.zoom(.75)}><Plus size={22} /></button><button aria-label="Алыстату" onClick={() => scene.current?.zoom(1.33)}><Minus size={22} /></button></div>}
-    {step === 'choose' && kind !== 'find' && <div className="hud low kzpick">{geo.parts && <select aria-label="Дүние бөлігіне бұрылу" value="" onChange={e => scene.current?.go?.(e.target.value)}><option value="">Глобусты бұру</option>{Object.entries(geo.parts).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}<select aria-label={`${say1.it} тізімнен таңдау`} value="" onChange={e => choose(e.target.value)}><option value="">Тізімнен таңдау</option>{(kind === 'look' ? all : left).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>{kind === 'trip' && <button className="btn gold" onClick={() => { const fresh = left.filter(x => !tries.current[x.id]); choose(shuffle(fresh.length ? fresh : left)[0].id) }}><Shuffle size={18} />Кездейсоқ</button>}{kind === 'trip' && count > 0 && <button className="btn plain" onClick={finish}>Аяқтау</button>}{kind === 'look' && <button className="btn plain" onClick={leave}>Ойынға көшу</button>}</div>}
+    {step === 'choose' && kind !== 'find' && <div className="hud low kzpick">{geo.parts && <select aria-label="Дүние бөлігіне бұрылу" value="" onChange={e => scene.current?.go?.(e.target.value)}><option value="">Глобусты бұру</option>{Object.entries(geo.parts).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}{kind === 'look' && rooms.length > 0 && <select className="kzdoor" aria-label="Ғимараттың ішіне кіру" value="" onChange={e => { const id = e.target.value; choose(id); enter(id) }}><option value="">Ішіне кіру ({rooms.length})</option>{rooms.map(x => <option key={x.id} value={x.id}>{x.name}: {roomOf(x.id)!.title}</option>)}</select>}<select aria-label={`${say1.it} тізімнен таңдау`} value="" onChange={e => choose(e.target.value)}><option value="">Тізімнен таңдау</option>{(kind === 'look' ? all : left).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>{kind === 'trip' && <button className="btn gold" onClick={() => { const fresh = left.filter(x => !tries.current[x.id]); choose(shuffle(fresh.length ? fresh : left)[0].id) }}><Shuffle size={18} />Кездейсоқ</button>}{kind === 'trip' && count > 0 && <button className="btn plain" onClick={finish}>Аяқтау</button>}{kind === 'look' && <button className="btn plain" onClick={leave}>Ойынға көшу</button>}</div>}
     {(step === 'ask' || step === 'told') && kind === 'trip' && q && <div className="hud low"><Answers q={q} picked={picked} choose={answer} off={off} show={geo.show} />{picked === null ? help[turn] > 0 && !off.length && <div className="kzhelp"><button className="btn gold" onClick={half}>50:50 ({help[turn]})</button></div> : <div className="why" role="status"><p><b>{picked === q.answer ? `Дұрыс, ${say1.one} ашылды!` : `Қате, ${say1.it.toLowerCase()} бұлт басты.`}</b> {q.why}{picked === q.answer && solo && help[0] > 0 && row === 0 && ' Қатарынан үш дұрыс жауап: 50:50 көмегі берілді.'}</p><button className="btn" autoFocus onClick={onward}>{picked === q.answer ? `${say1.with} танысу` : 'Келесі'}</button></div>}</div>}
-    {(step === 'card' || step === 'told' && kind === 'find') && at && <aside className="kzcard" role="status">{kind === 'find' && <p className={'kzok' + (picked ? '' : ' no')}>{picked ? 'Дұрыс!' : 'Міне, осы жерде.'}</p>}{geo.card(at, kind === 'find')}<button className="btn" autoFocus onClick={kind === 'find' ? nextFind : onward}>{kind === 'look' ? 'Картаға қайту' : kind === 'trip' && count >= goal || kind === 'find' && n + 1 === order.length ? 'Нәтиже' : 'Әрі қарай'}</button></aside>}</div>;
+    {(step === 'card' || step === 'told' && kind === 'find') && at && <aside className="kzcard" role="status">{kind === 'find' && <p className={'kzok' + (picked ? '' : ' no')}>{picked ? 'Дұрыс!' : 'Міне, осы жерде.'}</p>}{geo.card(at, kind === 'find')}<div className="kzacts">{roomOf(at) && <button className="btn gold kzin" onClick={() => enter(at)}><DoorOpen size={20} />Ішіне кіру</button>}<button className="btn" autoFocus onClick={kind === 'find' ? nextFind : onward}>{kind === 'look' ? 'Картаға қайту' : kind === 'trip' && count >= goal || kind === 'find' && n + 1 === order.length ? 'Нәтиже' : 'Әрі қарай'}</button></div></aside>}
+    {within && <Inside id={within} close={exit} />}</div>;
 }

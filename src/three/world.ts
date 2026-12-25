@@ -237,6 +237,7 @@ export function worldScene(canvas: HTMLCanvasElement, on: MapOn, play: Set<strin
     party(k: string) { const [a, b] = spot(k); globe.updateMatrixWorld(); const p = at(a, b, R + .2, new THREE.Vector3()).applyMatrix4(globe.matrixWorld), z = Math.min(1, (eye.d - R) * .08); burst = 0; for (const f of fly) { f.p.copy(p); const w = Math.random() * 6.3, r = (1 + Math.random() * 2) * z; f.v.set(Math.cos(w) * r, (2 + Math.random() * 3) * z, Math.sin(w) * r) } },
     cloud,
     zoom(k: number) { zoom *= k; clamp() },
+    pause(on: boolean) { if (on) s.pause(); else s.resume() },
     dispose() { alive = false; over.remove(); canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move); canvas.removeEventListener('pointerup', up1); canvas.removeEventListener('pointercancel', up1); canvas.removeEventListener('wheel', wheel); glow.dispose(); flagTex.dispose(); (s.scene.background as THREE.Texture).dispose(); s.dispose() },
   };
 }

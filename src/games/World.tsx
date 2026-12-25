@@ -5,7 +5,7 @@ import { Board, Pick, Start, type Geo, type Plan } from './Board';
 import type { GameProps } from './flat';
 
 const Flag = ({ id, name }: { id: string; name?: string }) => <i className="flag" role="img" aria-label={name || 'Ту'} style={flagStyle(id)} />;
-const KINDS = [['trip', 'Саяхат', 'Бүркітпен елден елге ұшып, сұраққа жауап беріп, елдерді ашасыз.'], ['find', 'Елді тап', 'Аты айтылған елді глобустан көрсетесіз.'], ['look', 'Картаны зерттеу', 'Елді басып, туын, астанасын, халқын оқисыз. Сұрақ жоқ.']] as const;
+const KINDS = [['trip', 'Саяхат', 'Бүркітпен елден елге ұшып, сұраққа жауап беріп, елдерді ашасыз.'], ['find', 'Елді тап', 'Аты айтылған елді глобустан көрсетесіз.'], ['look', 'Картаны зерттеу', 'Елді басып, туын, астанасын оқисыз, әйгілі ғимараттардың ішіне кіресіз. Сұрақ жоқ.']] as const;
 function geoOf(part: string): Geo {
   const ids = COUNTRIES.filter(c => part === 'all' || c.part === part).map(c => c.id), play = new Set(ids);
   return {

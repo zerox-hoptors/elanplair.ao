@@ -7,5 +7,6 @@ export type MapScene = {
   fly(id: string, done: () => void): void;
   /** Look closely. `cover` is the share of the screen that panels hide from below. */ look(id: string, cover?: number): void;
   party(id: string): void; cloud(id: string, on: boolean): void; zoom(k: number): void; dispose(): void;
+  /** Nothing is drawn while the player is inside a building. */ pause(on: boolean): void;
   /** Turn to a part of the world. */ go?(part: string): void;
 };

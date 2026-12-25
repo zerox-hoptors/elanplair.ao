@@ -229,12 +229,12 @@ class Site:
         s.lathe([(r0, 0), (r1, h)], paint, n, y=y, **k)
         if top is not False: s.disc(r1, top or paint, y + h, n, k.get('gloss', 0), k.get('x', 0), k.get('z', 0), k.get('turn', 0))
     def ball(s, r, paint, x=0, y=0, z=0, n=20, m=10, sy=1., gloss=0, lo=-1., mod=None): t = np.linspace(math.asin(lo), math.pi / 2, m + 1); s.lathe(np.c_[np.maximum(np.cos(t) * r, 1e-5), np.sin(t) * r * sy], paint, n, gloss, x=x, y=y, z=z, mod=mod)
-    def tube(s, pts, r, paint, n=6, gloss=0, fine=1):
+    def tube(s, pts, r, paint, n=6, gloss=0, fine=1, up=None):
         p = np.array(pts, float)
         if fine > 1:
             from scipy.interpolate import CubicSpline
             u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]; p = CubicSpline(u, p)(np.linspace(0, u[-1], (len(p) - 1) * fine + 1))
-        r = np.broadcast_to(r, len(p)) if np.ndim(r) == 0 else np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, len(r)), r); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; up = V(0, 1, 0) if abs(t[0][1]) < .9 else V(1, 0, 0); a = np.cross(t, up); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; b = np.cross(t, a); w = np.linspace(0, 2 * math.pi, n + 1); s.grid(p[:, None] + r[:, None, None] * (np.cos(w)[None, :, None] * a[:, None] + np.sin(w)[None, :, None] * b[:, None]), paint, gloss)
+        r = np.broadcast_to(r, len(p)) if np.ndim(r) == 0 else np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, len(r)), r); t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; up = up if up is not None else V(0, 1, 0) if abs(t[0][1]) < .9 else V(1, 0, 0); a = np.cross(t, up); a /= np.maximum(np.linalg.norm(a, axis=1), 1e-9)[:, None]; b = np.cross(t, a); w = np.linspace(0, 2 * math.pi, n + 1); s.grid(p[:, None] + r[:, None, None] * (np.cos(w)[None, :, None] * a[:, None] + np.sin(w)[None, :, None] * b[:, None]), paint, gloss)
     def beam(s, a, b, w, paint, gloss=0): s.tube([a, b], w * .7071, paint, 4, gloss)
     def flat(s, poly, paint, holes=(), z=0., gloss=0):
         """A flat polygon in the xy plane that looks to +z."""
@@ -353,6 +353,11 @@ def shade(site, v, t, uv, size, ground, reach, spp=48):
     im = bpy.data.images.new('i', size, size, float_buffer=True); m = bpy.data.materials.new('m'); m.use_nodes = True; n = m.node_tree.nodes.new('ShaderNodeTexImage'); n.image = im; m.node_tree.nodes.active = n; me.materials.append(m); bpy.context.view_layer.objects.active = o; o.select_set(True); bpy.ops.object.bake(type='AO'); a = np.empty(size * size * 4, 'f4'); im.pixels.foreach_get(a); return a.reshape(-1, 4)[:, 0]
 
 
+def write(path, v, n, uv, T, tris):
+    lo, hi = v.min(0), v.max(0); p16 = np.round((v - lo) / (hi - lo) * 65535).astype('<u2'); n8 = np.round(n * 127).astype('i1'); u16 = np.round(uv * 65535).clip(0, 65535).astype('<u2'); d = lambda a: np.diff(a.astype(int), axis=0, prepend=np.zeros((1, a.shape[1]), int)).astype(a.dtype); idx = np.diff(T.ravel().astype(int), prepend=0).astype('<u2'); split = lambda a: np.frombuffer(a.T.tobytes(), 'u1').reshape(-1, 2).T.tobytes()
+    raw = split(d(p16)) + split(d(u16)) + d(n8).T.tobytes() + np.frombuffer(idx.tobytes(), 'u1').reshape(-1, 2).T.tobytes(); head = np.array([len(v), *(len(x) for x in tris)], '<u4').tobytes() + np.r_[lo, hi].astype('<f4').tobytes(); open(path, 'wb').write(head + zlib.compress(raw, 9))
+
+
 def build(site, out, ground=-.02, reach=.7, quality=62, spp=48, deep=.72):
     from PIL import Image
     from scipy.ndimage import distance_transform_edt, gaussian_filter
@@ -368,7 +373,6 @@ def build(site, out, ground=-.02, reach=.7, quality=62, spp=48, deep=.72):
     tint = np.stack([a ** .92, a, a ** 1.06], -1); lin = lin * tint; im = (np.clip(lin, 0, 1) ** (1 / 2.2)).reshape(N, N, 3); fill = distance_transform_edt(~on.reshape(N, N), return_distances=False, return_indices=True); im = im[fill[0], fill[1]]
     Image.fromarray((im[::-1] * 255 + .5).astype('u1')).save(f'{out}/{site.name}.webp', quality=quality, method=6)
     order = sorted(range(len(cs)), key=lambda i: cs[i].gloss); tris = [np.concatenate([cs[i].t + off[i] for i in order if cs[i].gloss == g] or [np.zeros((0, 3), int)]) for g in range(3)]; T = np.concatenate(tris); assert len(v) < 65536
-    lo, hi = v.min(0), v.max(0); p16 = np.round((v - lo) / (hi - lo) * 65535).astype('<u2'); n8 = np.round(n * 127).astype('i1'); u16 = np.round(px / N * 65535).clip(0, 65535).astype('<u2'); d = lambda a: np.diff(a.astype(int), axis=0, prepend=np.zeros((1, a.shape[1]), int)).astype(a.dtype); idx = np.diff(T.ravel().astype(int), prepend=0).astype('<u2'); split = lambda a: np.frombuffer(a.T.tobytes(), 'u1').reshape(-1, 2).T.tobytes()
-    raw = split(d(p16)) + split(d(u16)) + d(n8).T.tobytes() + np.frombuffer(idx.tobytes(), 'u1').reshape(-1, 2).T.tobytes(); head = np.array([len(v), *(len(x) for x in tris)], '<u4').tobytes() + np.r_[lo, hi].astype('<f4').tobytes(); open(f'{out}/{site.name}.bin', 'wb').write(head + zlib.compress(raw, 9))
+    write(f'{out}/{site.name}.bin', v, n, px / N, T, tris)
     print(f'{site.name}: {len(v)} points, {len(T)} faces, {k:.0f} px a unit, bin {os.path.getsize(f"{out}/{site.name}.bin") / 1024:.0f} KB, webp {os.path.getsize(f"{out}/{site.name}.webp") / 1024:.0f} KB', flush=True)
     return v, n, px / N, tris

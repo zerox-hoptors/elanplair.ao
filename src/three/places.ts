@@ -7,10 +7,10 @@ const FILES = import.meta.glob<string>('../assets/places/*.{bin,webp}', { eager:
 const file = (name: string) => FILES['../assets/places/' + name];
 export const hasPlace = (id: string) => !!file(id + '.bin');
 
-type Raw = { at: Float32Array; uv: Uint16Array; n: Int8Array; index: Uint16Array; parts: number[] };
+export type Raw = { at: Float32Array; uv: Uint16Array; n: Int8Array; index: Uint16Array; parts: number[] };
 const made = new Map<string, Promise<Raw>>(), shots = new Map<string, HTMLImageElement>();
 /** Undoes `build` in kit.py: neighbours differ little, so the files keep only the differences. */
-function read(buf: ArrayBuffer): Raw {
+export function read(buf: ArrayBuffer): Raw {
   const [n, ...parts] = new Uint32Array(buf, 0, 4), box = new Float32Array(buf, 16, 6), z = unzlibSync(new Uint8Array(buf, 40)); let o = 0;
   const wide = (rows: number, k: number) => { const m = rows * k, a = new Uint16Array(m); for (let c = 0; c < k; c++) for (let i = 0, v = 0; i < rows; i++) { const j = o + c * rows + i; v = v + z[j] + (z[j + m] << 8) & 65535; a[i * k + c] = v } o += m * 2; return a };
   const p = wide(n, 3), uv = wide(n, 2), at = new Float32Array(n * 3), nr = new Int8Array(n * 3);

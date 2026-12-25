@@ -183,10 +183,12 @@ def aisha(s):
 def dune(s):
     crest = lambda x: .2 * np.sin(x * 2.1) - .05
     def f(x, z):
-        e = np.clip(1 - (np.abs(x) / 1.38) ** 2.6, 0, 1) * np.clip(1 - (np.abs(z) / 1.0) ** 2.4, 0, 1); r = z - crest(x); big = .98 * np.exp(-(np.sqrt(r * r + .0016) - .04) * np.where(r > 0, 2.35, 1.35)) * (.8 + .2 * np.cos(x * 1.4 - .3)); r2 = z - .62 - .1 * np.sin(x * 3.3 + 1); two = .2 * np.exp(-np.abs(r2) * np.where(r2 > 0, 6, 3.2)) * step(-1.2, -.2, x); return e * (big + two) + .012 * e
+        e = np.clip(1 - (np.abs(x) / 1.38) ** 2.6, 0, 1) * np.clip(1 - (np.abs(z) / 1.0) ** 2.4, 0, 1); r = z - crest(x); big = .98 * np.exp(-(np.sqrt(r * r + .0016) - .04) * np.where(r > 0, 2.35, 1.35)) * (.8 + .2 * np.cos(x * 1.4 - .3)); r2 = z - .62 - .1 * np.sin(x * 3.3 + 1); two = .2 * np.exp(-np.abs(r2) * np.where(r2 > 0, 6, 3.2)) * step(-1.2, -.2, x); y = e * (big + two) + .012 * e; k = step(.36, .2, np.hypot(x - .66, z - .6)); return y * (1 - k) + .1 * k
     def paint(c):
         g = fbm(c.p, 3); rip = np.sin((c.p[:, 2] * 1.0 + c.p[:, 0] * .35 + noise(c.p, 5) * .09) * 150); lee = step(.62, .8, c.n[:, 1]); o = mix(rgb('d9a659')[None], rgb('efc886')[None], g * .7 + c.n[:, 1] * .3); return o * (1 + rip * .06 * lee + (noise(c.p, 70) - .5) * .1)[:, None]
     s.land(f, 2.8, 2.05, paint, 66, 48); rng = np.random.default_rng(6)
+    from world import yurt
+    yurt(s, .66, .1, .6, .42, 'b5302c', .15)
     with s.same('sax'):
         for i in range(13):
             a = rng.uniform(0, 6.28); x, z = math.cos(a) * rng.uniform(1.02, 1.2), math.sin(a) * rng.uniform(.74, .86); h = rng.uniform(.12, .22); y = float(f(np.array([[x]]), np.array([[z]]))[0, 0])

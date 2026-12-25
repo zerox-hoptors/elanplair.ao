@@ -1,4 +1,5 @@
 // Builds offline.html: every game, font and picture in one file. The site puts a question set in place of __GAME__.
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
@@ -10,6 +11,13 @@ export default defineConfig({
     rollupOptions: { output: { inlineDynamicImports: true } },
   },
   plugins: [{
+    // Rooms travel with smaller pictures here, so the file stays easy to send.
+    name: 'small-rooms', enforce: 'pre',
+    load(id) {
+      const m = /^(.*\/assets\/inside)\/(\w+)\.webp\?/.exec(id);
+      return m && `export default "data:image/webp;base64,${readFileSync(`${m[1]}/small/${m[2]}.webp`, 'base64')}"`;
+    },
+  }, {
     name: 'single-file', enforce: 'post',
     generateBundle(_, out) {
       let js = '', css = '';

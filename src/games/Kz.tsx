@@ -9,7 +9,7 @@ const GEO: Geo = {
   w: { one: 'өңір', it: 'Өңірді', to: 'өңірге', with: 'Өңірмен', many: 'өңірлерді', yours: 'өңірлеріңіз' },
   card(id, short) { const info = place(id); return <><h2>{info.name}</h2><dl>{info.centre && <div><dt>Орталығы</dt><dd>{info.centre}</dd></div>}<div><dt>Көрікті жері</dt><dd>{info.sight}</dd></div></dl><ul>{(short ? info.facts.slice(0, 1) : info.facts).map(x => <li key={x}>{x}</li>)}</ul></> },
 };
-const KINDS = [['trip', 'Саяхат', 'Бүркітпен ұшып, сұраққа жауап беріп, өңірлерді ашасыз.'], ['find', 'Өңірді тап', 'Аты айтылған облысты картадан көрсетесіз.'], ['look', 'Картаны зерттеу', 'Өңірді басып, мәліметін оқисыз. Сұрақ жоқ.']] as const;
+const KINDS = [['trip', 'Саяхат', 'Бүркітпен ұшып, сұраққа жауап беріп, өңірлерді ашасыз.'], ['find', 'Өңірді тап', 'Аты айтылған облысты картадан көрсетесіз.'], ['look', 'Картаны зерттеу', 'Өңірді басып, мәліметін оқисыз, ғимараттардың ішіне кіресіз. Сұрақ жоқ.']] as const;
 export default function Kz(p: GameProps) {
   const [plan, setPlan] = useState<Plan | null>(null), [f, setF] = useState<Plan>({ kind: 'trip', teams: 1, goal: 12, own: false });
   if (plan) return <Board {...p} geo={GEO} plan={plan} leave={() => setPlan(null)} />;
