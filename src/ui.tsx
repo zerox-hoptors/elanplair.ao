@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Loader2, X } from 'lucide-react';
 import { MAX_SUBJECTS, splitSubjects } from '../shared/subjects.js';
-import { ownSubjects, SUBJECTS, useApp, useWords } from './api';
+import { ownSubjects, SUBJECTS, useApp, useLoad, useWords } from './api';
 
 /** A narrow strip of the quilt. */
 export const Ornament = () => <span className="ornament" aria-hidden="true" />;
@@ -53,3 +53,12 @@ export function Writing({ busy }: { busy: boolean }) {
 }
 /** The page around the open sections for someone without an account. */
 export const Open = ({ children }: { children: ReactNode }) => { const { user } = useApp(); return <div className="arena"><header><a href="#/"><Logo /></a><a className="btn" href={user ? '#/app' : '#/login'}>{user ? 'Кабинет' : 'Кіру'}</a></header><main className="work">{children}</main></div> };
+
+type Quota = { left: number; times: number; minutes: number; admin?: boolean };
+/** How many times the teacher may still ask the AI. */
+export function Left() {
+  const { user, status } = useApp(), { data, reload } = useLoad<Quota>('ai-left');
+  useEffect(() => { addEventListener('ai-used', reload); return () => removeEventListener('ai-used', reload) }, []);
+  if (!user || !status.ai || !data || data.admin) return null;
+  return <p className={'aileft' + (data.left ? '' : ' none')} role="status">{data.left ? <>ЖИ: <b>{data.left}</b> рет қалды. 5 сағатта {data.times} рет.</> : <>ЖИ шегі бітті, <b>{data.minutes} минуттан</b> кейін ашылады.</>}</p>;
+}

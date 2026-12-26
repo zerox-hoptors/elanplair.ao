@@ -21,7 +21,12 @@ async function follow(r: Response) {
     if (done) return { ok: false, status: 504, data: null };
   }
 }
+const AI = ['generate', 'make', 'chat', 'image'];
+/** Asks the server; after every use of the AI the count on the page is read again. */
 export async function call<T = { ok: true }>(method: string, path: string, body?: unknown, limit = 0): Promise<T> {
+  try { return await ask<T>(method, path, body, limit) } finally { if (method === 'POST' && AI.includes(path)) dispatchEvent(new Event('ai-used')) }
+}
+async function ask<T>(method: string, path: string, body?: unknown, limit = 0): Promise<T> {
   if (method === 'POST' && LIVE.includes(path)) {
     write('');
     try {

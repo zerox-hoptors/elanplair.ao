@@ -3,7 +3,7 @@ import { Copy, FileDown, ImagePlus, Loader2, Plus, Presentation, Printer, Share2
 import { assessmentError, blankAssessment, blankLesson, isAssessment, isLesson, LIMITS, maxPoints, renderAssessment, renderLesson } from '../../shared/docs.js';
 import { call, go, ownSubjects, useApp, useLoad, type Material } from '../api';
 import { isWide, parseBlocks, photoUrl, printDoc, saveDocx, savePptx, toMarkdown, widths, type Block } from '../export';
-import { Field, Grades, Modal, Note, Spin, Subjects, Writing } from '../ui';
+import { Field, Grades, Left, Modal, Note, Spin, Subjects, Writing } from '../ui';
 
 const MAIN = ['ҚМЖ', 'БЖБ', 'ТЖБ', 'Аралық бағалау'], MORE = ['Ашық сабақ', 'Презентация', 'Жұмыс парағы', 'Зертханалық жұмыс', 'ҰБТ тесті', 'Оқу сауаттылығы', 'PISA тапсырмасы', 'Сынып сағаты', 'Ата-аналар жиналысы', 'Семинар, тренинг', 'Іс қағазы', 'Педагогикалық идея', 'Ғылыми жоба', 'Мақала', 'Баяндама', 'Эссе', 'Сценарий', 'Инфографика'];
 const FAST = ['Презентация', 'Жұмыс парағы', 'Ашық сабақ'];
@@ -57,6 +57,7 @@ export function Studio({ first }: { first?: string }) {
         <div className="full"><Field label="ЖИ-ге қосымша тілек"><textarea rows={2} maxLength={1000} value={f.notes} placeholder="Мысалы: топтық жұмыс көбірек болсын, екі оқушыға жеңілдетілген тапсырма" onChange={e => put({ notes: e.target.value })} /></Field></div></div></details>
       {wrong && <Note bad>{wrong}</Note>}{exam && !wrong && PRACTICAL.includes(f.subject) && <Note>Бұл пәннен көп жағдайда БЖБ мен ТЖБ өткізілмейді, «есептелінді» қойылады. Мектебіңіздің бағалау тәртібін тексеріңіз.</Note>}{error && <Note bad>{error}</Note>}
       <div className="row full"><button className="btn" disabled={busy || !status.ai || Boolean(wrong)}>{busy ? <Loader2 className="turn" size={18} /> : <Sparkles size={18} />}{busy ? `Дайындалуда… ${sec} с` : 'ЖИ-мен құрастыру'}</button>{official && <button type="button" className="btn plain" disabled={busy || Boolean(wrong)} onClick={() => run(true)}>Бос үлгіні ашу</button>}</div><Writing busy={busy} />
+      <div className="full"><Left /></div>
       {!status.ai && <Note>ЖИ кілті қосылмаған.{official ? ' Бос үлгі ЖИ-сіз де ашылады.' : ' Бұл материал түрі ЖИ-ді қажет етеді.'}</Note>}</form></>;
 }
 

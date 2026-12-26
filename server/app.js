@@ -4,6 +4,7 @@ import { livePupil, liveTeacher } from './live.js';
 import { questPupil, questTeacher } from './quest.js';
 import { joinSubjects } from '../shared/subjects.js';
 import { payAdmin, payTeacher } from './pay.js';
+import { pieceOf, quota, SPAN } from './quota.js';
 import { extraOpen, extraUser } from './extra.js';
 
 const COOKIE = 'elainplair_session', WEEK = 604_800_000, GAME = 'Ойын жинағы';
@@ -133,7 +134,8 @@ export async function api(req, env, db) {
   if (free) return json(free.body, free.status);
 
   if (!user) return err('Алдымен аккаунтқа кіріңіз.', 401);
-  const admin = user.role === 'admin';
+  const admin = user.role === 'admin', ai = quota(db, user);
+  if (at('GET', 'ai-left')) return json(await ai.left());
   const live = user.role === 'student' ? null : await liveTeacher({ db, method, path, body, q, user }) || await questTeacher({ db, method, path, body, q, user });
   if (live) return json(live.body, live.status);
 
@@ -165,7 +167,7 @@ export async function api(req, env, db) {
   }
 
   // ---- administrator only ----
-  if (['/api/users', '/api/requests', '/api/stats', '/api/moderate', '/api/orders', '/api/access', '/api/role'].includes(path)) {
+  if (['/api/users', '/api/requests', '/api/stats', '/api/moderate', '/api/orders', '/api/promos', '/api/access', '/api/role'].includes(path)) {
     if (!admin) return err('Бұл бөлім тек әкімшіге ашық.', 403);
     const done = await payAdmin({ db, method, path, body, q });
     if (done) return json(done.body, done.status);
@@ -262,9 +264,12 @@ export async function api(req, env, db) {
 
   // ---- AI ----
   if (method === 'POST' && ['/api/generate', '/api/image', '/api/chat', '/api/make', '/api/speech', '/api/song'].includes(path)) {
-    // A comic or a video lesson alone needs about ten pictures and voices.
-    if (aiReady(env) && !await allow('ai:' + user.id, 200, 3_600_000)) return err('Сағатына 200 сұраныс шегіне жеттіңіз. Кейінірек қайталаңыз.', 429);
-    const answer = async () => { try {
+    const piece = pieceOf(path, body), counts = aiReady(env) && !piece;
+    const no = !aiReady(env) || (piece && admin) ? null : piece ? (await allow(`${piece[0]}:${user.id}`, piece[1], SPAN) ? null : 'ЖИ шегіне жеттіңіз. Бірнеше сағаттан кейін қайталаңыз.') : await ai.take();
+    if (no) return err(no, 429);
+    // A use that brought nothing is given back.
+    const answer = async () => { let r; try { return r = await work() } finally { if (counts && !r?.ok) await ai.back() } };
+    const work = async () => { try {
       if (path === '/api/chat') {
         const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-12).map(m => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', text: cut(m?.text, 4000) })).filter(m => m.text);
         if (messages.at(-1)?.role !== 'user') return err('Сұрағыңызды жазыңыз.');
