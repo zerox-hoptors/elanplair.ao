@@ -1,31 +1,31 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import QRCode from 'qrcode';
-import { Box, Camera, Copy, Download, FileDown, Images, Loader2, Maximize, Mic, Pause, Pencil, Play, Presentation, Printer, RefreshCw, Share2, Sparkles, Video, X } from 'lucide-react';
+import { Box, Camera, Copy, Download, FileDown, Images, Loader2, Maximize, Maximize2, Minimize2, Mic, Pause, Pencil, Play, Presentation, Printer, RefreshCw, Share2, Sparkles, Video, X } from 'lucide-react';
 import { call, go, shrink, SUBJECTS, ownSubjects, useApp, useLoad, type Material } from '../api';
 import { photoUrl, save as download } from '../export';
+import { useBig } from '../media/big';
 import { sheetHtml, savePptxShow } from '../media/files';
-import { decode, draw, play, timing, toWav, tune, videoType, type Reel, type Scene } from '../media/film';
+import { decode, draw, play, timing, toWav, tune, videoType, whoOf, type Reel, type Scene } from '../media/film';
 import { TOOLS, type Tool } from '../media/kinds';
 import { atom, ELEMENTS, LIBRARY, type Model, type Part } from '../media/models';
 import { steady } from '../media/steady';
 import type { Viewer } from '../media/viewer';
+import { useVoices } from '../media/voice';
+import { SlideBox, src, Stage, THEMES, type Show, type Slide } from './Stage';
 import { Field, Grades, Left, Modal, Note, Spin, Subjects, Writing } from '../ui';
 
 type Panel = { image: string; caption: string; lines: { who: string; text: string }[]; photo?: string };
 type Story = { title: string; style: 'comic' | 'book'; hero: string; panels: Panel[]; moral: string; questions: string[] };
-export type Slide = { type: string; title: string; text: string; points: string[]; note: string; image: string; photo?: string; big?: string; left?: { title: string; points: string[] }; right?: { title: string; points: string[] }; options?: string[]; answer?: number };
-export type Show = { title: string; theme: string; slides: Slide[] };
 type Visual = { title: string; lead: string; blocks: { icon: string; title: string; text: string }[]; rule: string; example: string; fact: string; image: string; theme: string; photo?: string };
 type Film = { title: string; scenes: (Scene & { image: string })[] };
 type Song = { title: string; style: string; parts: { name: string; lines: string[] }[]; melody: number[]; tempo: number; prompt: string; icons: string[]; photo?: string };
 type Page = { title: string; html: string };
 type Data = Story | Show | Visual | Film | Song | Model | Page;
-const THEMES = [['anar', 'Анар'], ['kok', 'Көк аспан'], ['orman', 'Орман'], ['kesh', 'Түнгі']];
 const INFO: Record<Tool, { h: string; p: string; count?: [string, number[], number]; style?: [string, string[][]]; paint?: string }> = {
   story: { h: 'Комикс пен сторибук', p: 'ЖИ оқиғаны жазады, әр кадрдың суретін салады. Дайын кітапты басып шығарасыз не HTML қылып жүктейсіз.', count: ['Кадр саны', [4, 6, 8], 6], style: ['Түрі', [['comic', 'Комикс'], ['book', 'Сторибук (ертегі кітап)']]], paint: 'cartoon' },
   show: { h: 'Шығармашылық презентация', p: 'Әр слайды әртүрлі: салыстыру, қадамдар, таңғалдыратын дерек, викторина. PowerPoint қылып жүктейсіз не осы жерден көрсетесіз.', count: ['Слайд саны', [6, 8, 10, 12], 8], style: ['Безендіруі', THEMES], paint: 'illustration' },
   visual: { h: 'Көрнекілік', p: 'Сынып қабырғасына ілетін плакат: басты ұғымдар, ереже, мысал. A3 не A4 қағазға басылады.', count: ['Блок саны', [4, 6, 8], 6], style: ['Безендіруі', THEMES], paint: 'illustration' },
-  video: { h: '2D бейнедәріс', p: 'ЖИ сценарий жазады, сайт оны анимация қылып ойнатады. Дауысын қосып, видео файл қылып жүктейсіз.', count: ['Көрініс саны', [4, 6, 8], 6], paint: 'illustration' },
+  video: { h: '2D бейнедәріс', p: 'ЖИ сценарий жазады, сайт оны екі жүргізушісі бар анимация қылып ойнатады. Әйел мен ердің дауысы өзі жазылады, видео файл қылып жүктейсіз.', count: ['Көрініс саны', [4, 6, 8], 6], paint: 'illustration' },
   music: { h: 'Ән мен бейнеклип', p: 'ЖИ тақырып бойынша ән мәтіні мен әуенін шығарады. Ән мен клипті файл қылып жүктейсіз.', style: ['Стилі', [['көңілді балалар әні', 'Балалар әні'], ['ырғақты рэп', 'Рэп'], ['домбыраға арналған халық әні үлгісі', 'Халық әні үлгісі'], ['марш, салтанатты', 'Марш'], ['баяу лирикалық ән', 'Лирикалық']]], paint: 'cartoon' },
   model: { h: '3D модель және AR', p: 'Модельді айналдырып, бөліктерін басып көресіз. Телефонда сынып үстеліне «қойып» көруге болады.' },
   lab: { h: 'Виртуалды зертхана', p: 'ЖИ шамаларын өзгертуге болатын тәжірибе жасайды. Оқушыға QR арқылы жібересіз.' },
@@ -72,7 +72,7 @@ type Kit = { m: Material; mine: boolean; tools: (extra?: ReactNode) => ReactNode
 function slots(tool: Tool, d: Data): { prompt: string; photo?: string; put: (d: Data, id: string) => Data }[] {
   if (tool === 'story') { const s = d as Story; return s.panels.map((p, i) => ({ prompt: `${p.image}. Main characters: ${s.hero}`, photo: p.photo, put: (x, id) => ({ ...x as Story, panels: (x as Story).panels.map((q, j) => j === i ? { ...q, photo: id } : q) }) })) }
   if (tool === 'show') return (d as Show).slides.map((p, i) => ({ p, i })).filter(({ p }) => p.image && ['title', 'points', 'big', 'end'].includes(p.type)).map(({ p, i }) => ({ prompt: p.image, photo: p.photo, put: (x, id) => ({ ...x as Show, slides: (x as Show).slides.map((q, j) => j === i ? { ...q, photo: id } : q) }) }));
-  if (tool === 'video') return (d as Film).scenes.map((p, i) => ({ prompt: p.image, photo: p.photo, put: (x, id) => ({ ...x as Film, scenes: (x as Film).scenes.map((q, j) => j === i ? { ...q, photo: id } : q) }) }));
+  if (tool === 'video') return (d as Film).scenes.map((p, i) => ({ p, i })).filter(({ p }) => p.image || p.kind !== 'quiz').map(({ p, i }) => ({ prompt: p.image, photo: p.photo, put: (x, id) => ({ ...x as Film, scenes: (x as Film).scenes.map((q, j) => j === i ? { ...q, photo: id } : q) }) }));
   if (tool === 'visual' || tool === 'music') return [{ prompt: (d as Visual).image || `${d.title}, ${(d as Song).prompt || 'children singing in a classroom'}`, photo: (d as Visual).photo, put: (x, id) => ({ ...x, photo: id }) as Data }];
   return [];
 }
@@ -102,7 +102,6 @@ function Result({ tool, id }: { tool: Tool; id: string }) {
     {tool === 'story' ? <StoryView d={d as Story} kit={kit} again={again} /> : tool === 'show' ? <ShowView d={d as Show} kit={kit} /> : tool === 'visual' ? <VisualView d={d as Visual} kit={kit} /> : tool === 'video' ? <VideoView d={d as Film} kit={kit} /> : tool === 'music' ? <SongView d={d as Song} kit={kit} /> : tool === 'model' ? <ModelView d={d as Model} kit={kit} url={`${location.origin}/#/play/${id}`} /> : <PageView d={d as Page} kit={kit} tool={tool} url={`${location.origin}/#/play/${id}`} change={async x => { show(x); await keep() }} />}
     {edit && <Modal title="Мәтінін түзету" close={() => setEdit(null)}><div className="fields"><Fields v={edit} k="" set={x => setEdit(x as Data)} /></div><button className="btn" onClick={() => { show(edit); void keep(); setEdit(null) }}>Сақтау</button></Modal>}</div>;
 }
-const src = (p?: string) => p && /^(\/|data:|https?:)/.test(p) ? p : p ? photoUrl(p.replace('photo:', '')) : '';
 const Pic = ({ photo, i, again }: { photo?: string; i: number; again?: (i: number) => void }) => <div className="shot">{photo ? <img src={src(photo)} alt="" /> : <span aria-hidden="true">{i + 1}</span>}{again && photo && <button className="icon" data-no title="Суретті қайта салу" aria-label="Суретті қайта салу" onClick={() => again(i)}><RefreshCw size={16} /></button>}</div>;
 /** Saves or prints exactly what is on the page as one self-contained HTML file. */
 const Sheet = ({ of, title, kit, wide }: { of: React.RefObject<HTMLElement | null>; title: string; kit: Kit; wide?: boolean }) => <><button className="btn" onClick={() => { const w = window.open('', '_blank'); void kit.fail(async () => { if (!w) throw Error('Браузер жаңа терезені бөгеді. Рұқсат беріп, қайталаңыз.'); const html = await sheetHtml(of.current!, title, wide); w.document.write(html); w.document.close(); await Promise.all([...w.document.images].map(i => i.decode().catch(() => {}))); setTimeout(() => w.print(), 300) }) }}><Printer size={18} />Басып шығару, PDF</button><button className="btn plain" onClick={() => kit.fail(async () => download(new Blob([await sheetHtml(of.current!, title, wide)], { type: 'text/html' }), title.replace(/[\\/:*?"<>|\n]+/g, ' ').slice(0, 80) + '.html'))}><Download size={18} />HTML</button></>;
@@ -111,18 +110,11 @@ function StoryView({ d, kit, again }: { d: Story; kit: Kit; again?: (i: number) 
   const ref = useRef<HTMLDivElement>(null);
   return <>{kit.tools(<Sheet of={ref} title={d.title} kit={kit} />)}<div className={'sheet2 story ' + d.style} ref={ref}><h2>{d.title}</h2><div className="panels">{d.panels.map((p, i) => <section key={i}><Pic photo={p.photo} i={i} again={again} />{p.lines.length > 0 && <div className="says">{p.lines.map((l, k) => <p key={k}><b>{l.who}</b>{l.text}</p>)}</div>}{p.caption && <p className="cap">{p.caption}</p>}</section>)}</div>{d.moral && <p className="moral">{d.moral}</p>}{d.questions.length > 0 && <div className="asks2"><h3>Ойланайық</h3><ol>{d.questions.map((q, i) => <li key={i}>{q}</li>)}</ol></div>}</div></>;
 }
-function SlideBox({ s, open, theme }: { s: Slide; open?: boolean; theme: string }) {
-  const list = (p: string[], T: 'ul' | 'ol' = 'ul') => <T>{p.map((x, i) => <li key={i}>{x}</li>)}</T>, img = s.photo && <img className="simg" src={src(s.photo)} alt="" />;
-  return <div className={`sl s-${s.type} th-${THEMES.some(t => t[0] === theme) ? theme : 'anar'}${s.photo ? ' withimg' : ''}`}>{img}<div className="sin">{s.type === 'big' && <strong>{s.big}</strong>}<h2>{s.title}</h2>{s.text && <p>{s.text}</p>}{s.type === 'compare' ? <div className="vs">{[s.left!, s.right!].map((x, i) => <div key={i}><h3>{x.title}</h3>{list(x.points)}</div>)}</div> : s.type === 'quiz' ? <ol className="qz">{s.options!.map((o, i) => <li key={i} className={open && i === s.answer ? 'yes' : ''}><b>{'ABCD'[i]}</b>{o}</li>)}</ol> : s.points.length > 0 && list(s.points, s.type === 'steps' ? 'ol' : 'ul')}</div></div>;
-}
 function ShowView({ d, kit }: { d: Show; kit: Kit }) {
-  const ref = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), [at, setAt] = useState(-1), [open, setOpen] = useState(false), n = d.slides.length;
-  const move = (k: number) => { const s = d.slides[at]; if (k > 0 && s?.type === 'quiz' && !open) return setOpen(true); setOpen(false); setAt(Math.max(0, Math.min(n - 1, at + k))) };
-  const on = at >= 0, fn = useRef(move); fn.current = move;
-  useEffect(() => { if (!on) return; stage.current?.requestFullscreen?.().catch(() => {}); const f = (e: KeyboardEvent) => { if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); fn.current(1) } else if (['ArrowLeft', 'PageUp'].includes(e.key)) fn.current(-1); else if (e.key === 'Escape') setAt(-1) }, x = () => { if (!document.fullscreenElement) setAt(-1) }; addEventListener('keydown', f); document.addEventListener('fullscreenchange', x); return () => { removeEventListener('keydown', f); document.removeEventListener('fullscreenchange', x) } }, [on]);
-  return <>{kit.tools(<><button className="btn" onClick={() => setAt(0)}><Play size={18} />Көрсету</button><button className="btn plain" onClick={() => kit.fail(() => savePptxShow(d))}><Presentation size={18} />PowerPoint</button><Sheet of={ref} title={d.title} kit={kit} wide /></>)}
-    <div className="sheet2 deck" ref={ref}>{d.slides.map((s, i) => <figure key={i}><SlideBox s={s} theme={d.theme} open />{s.note && <figcaption data-no>{s.note}</figcaption>}</figure>)}</div>
-    {on && <div className="stage2" ref={stage}><button className="stap" aria-label="Келесі слайд" onClick={() => move(1)}><SlideBox key={at} s={d.slides[at]} theme={d.theme} open={open} /></button><nav><button aria-label="Алдыңғы" disabled={!at} onClick={() => move(-1)}>‹</button><span>{at + 1} / {n}</span><button aria-label="Келесі" disabled={at === n - 1 && (d.slides[at].type !== 'quiz' || open)} onClick={() => move(1)}>›</button><button aria-label="Жабу" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); setAt(-1) }}><X size={18} /></button></nav></div>}</>;
+  const ref = useRef<HTMLDivElement>(null), [at, setAt] = useState(-1);
+  return <>{kit.tools(<><button className="btn" onClick={() => setAt(0)}><Maximize2 size={18} />Үлкейтіп көрсету</button><button className="btn plain" onClick={() => kit.fail(() => savePptxShow(d))}><Presentation size={18} />PowerPoint</button><Sheet of={ref} title={d.title} kit={kit} wide /></>)}
+    <div className="sheet2 deck" ref={ref}>{d.slides.map((s, i) => <figure key={i}><div className="zoomin" title="Басып үлкейтіңіз" onClick={() => setAt(i)}><SlideBox s={s} theme={d.theme} open no={i} /></div>{s.note && <figcaption data-no>{s.note}</figcaption>}</figure>)}</div>
+    {at >= 0 && <Stage d={d} from={at} close={() => setAt(-1)} />}</>;
 }
 function VisualView({ d, kit }: { d: Visual; kit: Kit }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -132,7 +124,7 @@ function VisualView({ d, kit }: { d: Visual; kit: Kit }) {
 // ---------- Video and song ----------
 const loadPics = (list: (string | undefined)[]) => Promise.all(list.map(p => p ? new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src(p) }) : null));
 function Screen({ reel, music, name, busy, extra }: { reel: Reel; music?: boolean; name: string; busy?: boolean; extra?: ReactNode }) {
-  const { toast } = useApp(), ref = useRef<HTMLCanvasElement>(null), stop = useRef<((c?: boolean) => void) | null>(null), [mode, setMode] = useState<'' | 'play' | 'rec'>(''), [t, setT] = useState(0), times = useMemo(() => timing(reel), [reel]), all = times[times.length - 1].t + times[times.length - 1].d, pos = Math.min(t, all);
+  const { toast } = useApp(), box = useRef<HTMLDivElement>(null), [big, turn] = useBig(box), ref = useRef<HTMLCanvasElement>(null), stop = useRef<((c?: boolean) => void) | null>(null), [mode, setMode] = useState<'' | 'play' | 'rec'>(''), [t, setT] = useState(0), times = useMemo(() => timing(reel), [reel]), all = times[times.length - 1].t + times[times.length - 1].d, pos = Math.min(t, all);
   useEffect(() => { if (!mode && ref.current) { const x = ref.current.getContext('2d')!; draw(x, reel, times, Math.max(pos, .9)); void document.fonts?.ready.then(() => { if (!stop.current) draw(x, reel, times, Math.max(pos, .9)) }) } }, [reel, mode]);
   useEffect(() => () => stop.current?.(), []);
   const start = async (record: boolean) => {
@@ -141,24 +133,17 @@ function Screen({ reel, music, name, busy, extra }: { reel: Reel; music?: boolea
     try { stop.current = await play(ref.current!, reel, { from: record || pos > all - .5 ? 0 : pos, record, music, tick: x => setT(x), end: file => { stop.current = null; setMode(''); if (file?.size) { download(file, `${name}.${file.type.includes('mp4') ? 'mp4' : 'webm'}`); toast('Видео жүктелді') } } }) } catch (e) { setMode(''); toast('Видео ашылмады: ' + (e as Error).message, true) }
   };
   const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  return <div className="screen"><canvas ref={ref} width={1280} height={720} /><div className="sbar"><button className="btn" disabled={mode === 'rec' || busy} onClick={() => mode === 'play' ? stop.current?.() : start(false)}>{mode === 'play' ? <Pause size={18} /> : <Play size={18} />}{mode === 'play' ? 'Тоқтату' : 'Ойнату'}</button><input type="range" aria-label="Уақыты" min={0} max={all} step={.1} value={pos} disabled={Boolean(mode)} onChange={e => { const x = +e.target.value; setT(x); draw(ref.current!.getContext('2d')!, reel, times, x) }} /><span>{clock(pos)} / {clock(all)}</span></div>
+  return <div className={'screen' + (big ? ' zoomed' : '')} ref={box}><canvas ref={ref} width={1280} height={720} onDoubleClick={turn} /><div className="sbar"><button className="btn" disabled={mode === 'rec' || busy} onClick={() => mode === 'play' ? stop.current?.() : start(false)}>{mode === 'play' ? <Pause size={18} /> : <Play size={18} />}{mode === 'play' ? 'Тоқтату' : 'Ойнату'}</button><input type="range" aria-label="Уақыты" min={0} max={all} step={.1} value={pos} disabled={Boolean(mode)} onChange={e => { const x = +e.target.value; setT(x); draw(ref.current!.getContext('2d')!, reel, times, x) }} /><span>{clock(pos)} / {clock(all)}</span><button className="btn plain" onClick={turn}>{big ? <Minimize2 size={18} /> : <Maximize2 size={18} />}{big ? 'Кішірейту' : 'Үлкейту'}</button></div>
     <div className="row">{mode === 'rec' ? <button className="btn plain" onClick={() => stop.current?.()}><X size={18} />Жазуды тоқтату ({Math.round(pos / all * 100)}%)</button> : <button className="btn plain" disabled={Boolean(mode) || busy} onClick={() => start(true)}><Video size={18} />Видео жүктеу</button>}{!mode && extra}</div>{mode === 'rec' && <p className="sub">Видео ойналып тұрып жазылады, {clock(all)} күтіңіз. Бұл бетті жаппаңыз.</p>}</div>;
 }
 function VideoView({ d, kit, mute }: { d: Film; kit: Kit; mute?: boolean }) {
-  const { status, toast } = useApp(), [pics, setPics] = useState<Reel['pictures']>([]), [voices, setVoices] = useState<(AudioBuffer | null)[]>([]), [who, setWho] = useState('woman'), [music, setMusic] = useState(true), [left, setLeft] = useState(0), [wait, setWait] = useState(''), alive = useRef(true), photos = d.scenes.map(s => s.photo).join(), says = d.scenes.map(s => s.say).join('\n');
+  const { status } = useApp(), [pics, setPics] = useState<Reel['pictures']>([]), [music, setMusic] = useState(true), [silent, setSilent] = useState(false), v = useVoices(d.scenes, !mute && status.ai), photos = d.scenes.map(s => s.photo).join(), done = v.all - v.left;
   useEffect(() => { let on = true; void loadPics(d.scenes.map(s => s.photo)).then(x => { if (on) setPics(x) }); return () => { on = false } }, [photos]);
-  useEffect(() => setVoices([]), [says]);
-  useEffect(() => { alive.current = true; return () => { alive.current = false } }, []);
-  const reel = useMemo<Reel>(() => ({ title: d.title, scenes: d.scenes, pictures: pics, voices }), [d, pics, voices]), have = voices.filter(Boolean).length;
-  const speak = async () => {
-    const out: (AudioBuffer | null)[] = have === d.scenes.length ? [] : [...voices];
-    const jobs = d.scenes.map((_, i) => i).filter(i => !out[i]); setLeft(jobs.length);
-    const work = async () => { for (let i = jobs.shift(); i !== undefined; i = jobs.shift()) { const r = await steady(() => call<{ audio: string }>('POST', 'speech', { text: d.scenes[i].say, voice: who }), setWait, () => alive.current); if (!alive.current) return; out[i] = await decode(r.audio); setVoices(Array.from({ length: d.scenes.length }, (_, k) => out[k] || null)); setLeft(n => n - 1) } };
-    try { await Promise.all([work(), work(), work()]); if (alive.current) toast('Дауыс дайын') } catch (e) { toast('Дауыс шықпады: ' + (e as Error).message + ' Видео субтитрмен де істейді.', true) }
-    setLeft(0);
-  };
-  return <>{kit.tools()}<Screen reel={reel} music={music} name={d.title} busy={left > 0} extra={<><select aria-label="Диктор" value={who} onChange={e => setWho(e.target.value)}><option value="woman">Әйел дауысы</option><option value="man">Ер дауысы</option></select><button className="btn plain" disabled={left > 0 || !status.ai || mute} title={mute ? 'Аккаунтпен кірсеңіз ашылады' : undefined} onClick={speak}>{left ? <Loader2 className="turn" size={18} /> : <Mic size={18} />}{left ? `Дауыс жазылуда, қалғаны ${left}` : have ? 'Дауысын жаңарту' : 'Дауыс қосу'}</button><label className="tick"><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)} />Фондық әуен</label></>} />
-    {wait && <Note>{wait}</Note>}<p className="sub">Дауыс осы бет ашық тұрғанда сақталады, сондықтан қосқан соң видеоны бірден жүктеп алыңыз.</p><h2 className="libh">Сценарийі</h2><ol className="script">{d.scenes.map((s, i) => <li key={i}><b>{s.title}</b><p>{s.say}</p></li>)}</ol></>;
+  const reel = useMemo<Reel>(() => ({ title: d.title, scenes: d.scenes, pictures: pics, voices: silent && v.left ? [] : v.voices }), [d, pics, v.voices, silent, v.left]);
+  return <>{kit.tools()}<Screen reel={reel} music={music} name={d.title} busy={v.left > 0 && !silent} extra={<label className="tick"><input type="checkbox" checked={music} onChange={e => setMusic(e.target.checked)} />Фондық әуен</label>} />
+    {v.left > 0 ? <div className="voicing" role="status"><p><Loader2 className="turn" size={18} />Екі диктордың дауысы жазылып жатыр: {done} / {v.all}</p><progress value={done} max={v.all} />{!silent && <button className="btn plain" onClick={() => setSilent(true)}>Күтпей, субтитрмен көру</button>}</div> : null}
+    {v.note && <Note>{v.note}</Note>}{v.bad && <Note bad>Дауыс толық жазылмады: {v.bad} Видео субтитрмен де істейді. <button className="btn plain" onClick={v.again}>Дауысты қайта жазу</button></Note>}
+    <p className="sub">{mute ? 'Аккаунтпен кірсеңіз, әйел мен ер адамның дауысы өзі қосылады.' : status.ai ? 'Дауыс видеомен бірге жүктеледі. Оны ЖИ оқиды.' : 'Дауыс қызметі қосылмаған, видео субтитрмен ойналады.'}</p><h2 className="libh">Сценарийі</h2><ol className="script">{d.scenes.map((s, i) => <li key={i}><b>{s.title}</b> <small>{whoOf(d.scenes, i) === 'man' ? 'Ер диктор' : 'Әйел диктор'}</small><p>{s.say}</p></li>)}</ol></>;
 }
 /** The same player for lessons that are already written. */
 export const FilmBox = ({ d, voice }: { d: { title: string; scenes: Scene[] }; voice: boolean }) => <VideoView d={d as Film} kit={{ tools: () => null } as unknown as Kit} mute={!voice} />;

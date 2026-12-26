@@ -56,10 +56,14 @@ blocks — дәл ${clampCount(b.count, 6, 4, 8)}. ${PICTURE}`,
     } },
   video: {
     prompt: b => `Оқушыға арналған 2D анимациялық бейнедәрістің сценарийін жаз: дәл ${clampCount(b.count, 6, 4, 9)} көрініс. ТЕК JSON қайтар:
-{"title":"...","scenes":[{"title":"көрініс атауы, 40 таңбаға дейін","say":"диктор мәтіні, 25–45 сөз, ауызекі, түсінікті","show":["экранда шығатын қысқа тезис"],"icons":["эмодзи"],"image":"..."}]}
-Бірінші көрініс қызықтырсын, соңғысы қорытып, оқушыға сұрақ қойсын. show — 1–3 тезис, 60 таңбадан аспасын; icons — тақырыпқа сай 2–4 эмодзи. say ішінде сандар мен формуланы оқылатындай сөзбен жаз. ${PICTURE}`,
+{"title":"...","scenes":[{"title":"көрініс атауы, 40 таңбаға дейін","say":"диктор мәтіні, 25–45 сөз, ауызекі, түсінікті","show":["экранда шығатын қысқа тезис"],"icons":["эмодзи"],"kind":"","ask":"","image":"..."}]}
+Бейнедәрісті екі жүргізуші кезектесіп айтады: 1, 3, 5-көрініс — Айлин (әйел), 2, 4, 6-көрініс — Арман (ер). Екеуі сөйлескендей болсын: бірін-бірі толықтырады, сұрақ қояды, жауап береді. say ішіне сөйлеушінің атын «Арман:» деп жазба.${clampCount(b.count, 6, 4, 9) > 4 ? `
+Соңынан үшінші көрініс — kind "quiz": ask — қысқа сұрақ, show — "A) ...", "B) ...", "C) ..." үш нұсқа, say — сұрақтың өзі, жауабын айтпайды. Одан кейінгісі — kind "right": дұрыс жауабы мен неге олай екені. Ең соңғысы — kind "end". Қалғандарында kind пен ask бос.` : ''}
+Бірінші көрініс таңғалдыратын сұрақпен не дерекпен қызықтырсын, соңғысы қорытсын. show — 1–3 тезис, 60 таңбадан аспасын; icons — тақырыпқа сай 2–4 эмодзи. say ішінде сандар мен формуланы оқылатындай сөзбен жаз. ${PICTURE}`,
     check(r, b) {
-      const scenes = arr(r?.scenes, 10).map(x => ({ title: s(x?.title, 70), say: s(x?.say, 700), show: arr(x?.show, 3).map(y => s(y, 100)).filter(Boolean), icons: arr(x?.icons, 4).map(y => [...s(y, 12)].slice(0, 4).join('')).filter(Boolean), image: s(x?.image, 500) })).filter(x => x.say);
+      const scenes = arr(r?.scenes, 10).map(x => ({ title: s(x?.title, 70), say: s(x?.say, 700), show: arr(x?.show, 3).map(y => s(y, 100)).filter(Boolean), icons: arr(x?.icons, 4).map(y => [...s(y, 12)].slice(0, 4).join('')).filter(Boolean), image: s(x?.image, 500), kind: ['quiz', 'right', 'end'].includes(x?.kind) ? x.kind : undefined, ask: x?.kind === 'quiz' ? s(x?.ask, 200) : '' })).filter(x => x.say);
+      // A quiz stands only where its answer comes next.
+      scenes.forEach((x, i) => { if (x.kind === 'quiz' && (!x.ask || x.show.length < 2 || scenes[i + 1]?.kind !== 'right')) x.kind = undefined; if (!x.kind) delete x.kind; if (!x.ask || x.kind !== 'quiz') delete x.ask; else x.image = '' });
       need(scenes.length >= 3, 'Көріністер толық емес');
       return { title: s(r.title, 120) || b.topic, scenes };
     } },

@@ -6,7 +6,7 @@ import './tex.css';
 import './tex';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Bot, ClipboardList, CreditCard, DoorOpen, FileText, FlaskConical, FolderOpen, Gamepad2, GraduationCap, Trophy, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';
+import { Bot, ClipboardCheck, ClipboardList, CreditCard, DoorOpen, FileText, FlaskConical, FolderOpen, Gamepad2, GraduationCap, Trophy, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';
 import { App, call, go, next, useRoute, type Status, type User } from './api';
 import { Avatar, Logo, Note, Ornament, Spin, Open } from './ui';
 import { Landing, Login, Register } from './pages/Landing';
@@ -31,10 +31,11 @@ import { NoticeBar } from './ui';
 import { LabPage, LabsPage } from './pages/Lab';
 import { OlympPage, UbtPage } from './pages/Ubt';
 import { Chat, Photos } from './pages/Ai';
+const Exams = lazy(() => import('./pages/Exams'));
 
 const Quest = lazy(() => import('./pages/Quest').then(m => ({ default: m.QuestHost }))), QuestJoin = lazy(() => import('./pages/Quest').then(m => ({ default: m.QuestJoin })));
 const Admin = lazy(() => import('./pages/Admin').then(m => ({ default: m.Admin }))), Tools = lazy(() => import('./pages/Tools').then(m => ({ default: m.Tools })));
-const NAV = [['', [['app', 'Басты бет', Home], ['labs', '3D зертхана', FlaskConical], ['ubt', 'ҰБТ', GraduationCap], ['olymp', 'Олимпиада', Trophy], ['price', 'Жазылым', CreditCard]]], ['Жасау', [['studio', 'Құжат құрау', FileText], ['ai', 'Барлық құрал', Sparkles], ['chat', 'ЖИ көмекші', Bot]]], ['Сыныпта', [['games', 'Ойындар', Gamepad2], ['games/live', 'Тірі жарыс', Radio], ['games/quest', '3D квест', DoorOpen], ['journal', 'Сынып журналы', ClipboardList], ['tools', 'Сынып құралдары', TimerReset], ['qr', 'QR код жасау', QrCode]]], ['Сақталған', [['mine', 'Материалдарым', FolderOpen], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image]]]] as const;
+const NAV = [['', [['app', 'Басты бет', Home], ['labs', '3D зертхана', FlaskConical], ['ubt', 'ҰБТ', GraduationCap], ['olymp', 'Олимпиада', Trophy], ['price', 'Жазылым', CreditCard]]], ['Жасау', [['exams', 'Дайын БЖБ, ТЖБ', ClipboardCheck], ['studio', 'Құжат құрау', FileText], ['ai', 'Барлық құрал', Sparkles], ['chat', 'ЖИ көмекші', Bot]]], ['Сыныпта', [['games', 'Ойындар', Gamepad2], ['games/live', 'Тірі жарыс', Radio], ['games/quest', '3D квест', DoorOpen], ['journal', 'Сынып журналы', ClipboardList], ['tools', 'Сынып құралдары', TimerReset], ['qr', 'QR код жасау', QrCode]]], ['Сақталған', [['mine', 'Материалдарым', FolderOpen], ['library', 'Кітапхана', Library], ['photos', 'Фото', Image]]]] as const;
 /** The places a teacher opens most, always at the thumb on a phone. */
 const DOCK = [['app', 'Басты', Home], ['labs', 'Зертхана', FlaskConical], ['ai', 'Құралдар', Sparkles], ['games', 'Ойындар', Gamepad2], ['mine', 'Менікі', FolderOpen]] as const;
 
@@ -64,7 +65,7 @@ function Root() {
   else if (page === 'quest') view = <Suspense fallback={<Spin />}><Quest key={id} id={id} /></Suspense>;
   else if (page === 'live') view = <Host key={id} id={id} />;
   else {
-    const body = page === 'labs' ? <LabsPage key={id} first={id} /> : page === 'lab' ? <LabPage key={id} id={id || ''} /> : page === 'ubt' ? <UbtPage /> : page === 'olymp' ? <OlympPage first={id} /> : page === 'letters' ? <LettersPage /> : page === 'journal' ? <JournalPage id={id} /> : page === 'price' ? <PricePage first={id} /> : page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'mine' ? <MinePage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'ai' ? <AiTools /> : page === 'make' ? <Make tool={id as Tool} id={sub} /> : page === 'year' ? <Year /> : page === 'pack' ? <Pack /> : page === 'open' ? <OpenLesson /> : page === 'summary' ? <Summary /> : page === 'qr' ? <QrPage /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
+    const body = page === 'labs' ? <LabsPage key={id} first={id} /> : page === 'lab' ? <LabPage key={id} id={id || ''} /> : page === 'ubt' ? <UbtPage /> : page === 'olymp' ? <OlympPage first={id} /> : page === 'letters' ? <LettersPage /> : page === 'journal' ? <JournalPage id={id} /> : page === 'price' ? <PricePage first={id} /> : page === 'exams' ? <Exams id={id} /> : page === 'studio' ? <Studio key={id} first={id} /> : page === 'doc' ? <Editor key={id} id={id} /> : page === 'games' ? <Arena /> : page === 'game' ? <GameEditor key={id} id={id} /> : page === 'library' ? <LibraryPage /> : page === 'mine' ? <MinePage /> : page === 'photos' ? <Photos /> : page === 'chat' ? <Chat /> : page === 'ai' ? <AiTools /> : page === 'make' ? <Make tool={id as Tool} id={sub} /> : page === 'year' ? <Year /> : page === 'pack' ? <Pack /> : page === 'open' ? <OpenLesson /> : page === 'summary' ? <Summary /> : page === 'qr' ? <QrPage /> : page === 'tools' ? <Tools /> : page === 'profile' ? <Profile key={user.photo + user.name} /> : page === 'admin' && user.role === 'admin' ? <Admin /> : <Dashboard />;
     const here = page === 'lab' ? 'labs' : page === 'doc' ? 'studio' : page === 'game' ? 'games' : page === 'games' && (id === 'live' || id === 'quest') ? 'games/' + id : ['make', 'year', 'pack', 'open', 'summary'].includes(page) ? 'ai' : page || 'app';
     view = <div className="shell"><div className="phonebar"><Logo /></div>
       <nav className={open ? 'side open' : 'side'} aria-label="Негізгі мәзір"><a href="#/" className="home"><Logo /></a><Ornament />

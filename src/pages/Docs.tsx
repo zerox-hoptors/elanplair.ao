@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy, FileDown, ImagePlus, Loader2, Plus, Presentation, Printer, Share2, Sparkles, Trash2 } from 'lucide-react';
+import { Copy, FileDown, ImagePlus, Loader2, Maximize2, Plus, Presentation, Printer, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { assessmentError, blankAssessment, blankLesson, isAssessment, isLesson, LIMITS, maxPoints, renderAssessment, renderLesson } from '../../shared/docs.js';
 import { call, go, ownSubjects, useApp, useLoad, type Material } from '../api';
-import { isWide, parseBlocks, photoUrl, printDoc, saveDocx, savePptx, toMarkdown, widths, type Block } from '../export';
+import { isExam, isWide, parseBlocks, photoUrl, printDoc, saveDocx, toMarkdown, widths, type Block } from '../export';
+import { savePptxShow } from '../media/files';
+import { Room } from './Room';
+import { asShow, Stage } from './Stage';
 import { Field, Grades, Left, Modal, Note, Spin, Subjects, Writing } from '../ui';
 
 const MAIN = ['ҚМЖ', 'БЖБ', 'ТЖБ', 'Аралық бағалау'], MORE = ['Ашық сабақ', 'Презентация', 'Жұмыс парағы', 'Зертханалық жұмыс', 'ҰБТ тесті', 'Оқу сауаттылығы', 'PISA тапсырмасы', 'Сынып сағаты', 'Ата-аналар жиналысы', 'Семинар, тренинг', 'Іс қағазы', 'Педагогикалық идея', 'Ғылыми жоба', 'Мақала', 'Баяндама', 'Эссе', 'Сценарий', 'Инфографика'];
@@ -69,7 +72,7 @@ function Text({ value, save, tag: T, off }: { value: string; save: (s: string) =
 }
 export function Editor({ id }: { id: string }) {
   const { user, toast } = useApp(), { data, error } = useLoad<{ material: Material; mine: boolean }>('material?id=' + id);
-  const [doc, setDoc] = useState<{ title: string; blocks: Block[]; published: number } | null>(null), [state, setState] = useState<'saved' | 'dirty' | 'saving' | 'failed'>('saved'), [photo, setPhoto] = useState(false);
+  const [doc, setDoc] = useState<{ title: string; blocks: Block[]; published: number } | null>(null), [state, setState] = useState<'saved' | 'dirty' | 'saving' | 'failed'>('saved'), [photo, setPhoto] = useState(false), [board, setBoard] = useState(false);
   const now = useRef(doc), timer = useRef(0), dirty = useRef(false);
   now.current = doc;
   useEffect(() => { if (data) setDoc({ title: data.material.title, blocks: parseBlocks(data.material.content), published: data.material.published }) }, [data]);
@@ -94,15 +97,17 @@ export function Editor({ id }: { id: string }) {
   const out = async (f: () => Promise<unknown>) => { try { await f() } catch (e) { console.error(e); toast('Файлды дайындау мүмкін болмады. Қайталап көріңіз.', true) } };
   return <div className="editor"><div className="bar2"><input className="title" aria-label="Атауы" value={doc.title} readOnly={!mine} maxLength={200} onChange={e => change({ title: e.target.value })} />
     <span className="state" role="status">{!mine ? `Авторы басқа ұстаз` : { saved: 'Сақталды', dirty: 'Өзгеріс бар', saving: 'Сақталуда…', failed: 'Сақталмады' }[state]}</span></div>
-    <div className="row tools">{m.kind === 'Презентация' && <button className="btn" onClick={() => out(() => savePptx(md(), doc.title))}><Presentation size={18} />PowerPoint</button>}<button className={m.kind === 'Презентация' ? 'btn plain' : 'btn'} onClick={() => out(() => saveDocx(md(), doc.title))}><FileDown size={18} />Word</button><button className="btn plain" onClick={() => { if (!printDoc(md(), doc.title)) toast('Браузер жаңа терезені бөгеді. Рұқсат беріп, қайталаңыз.', true) }}><Printer size={18} />Басып шығару, PDF</button>
+    <div className="row tools">{m.kind === 'Презентация' && <><button className="btn" onClick={() => setBoard(true)}><Maximize2 size={18} />Үлкейтіп көрсету</button><button className="btn plain" onClick={() => out(() => savePptxShow(asShow(md(), doc.title)))}><Presentation size={18} />PowerPoint</button></>}<button className={m.kind === 'Презентация' ? 'btn plain' : 'btn'} onClick={() => out(() => saveDocx(md(), doc.title))}><FileDown size={18} />Word</button><button className="btn plain" onClick={() => { if (!printDoc(md(), doc.title)) toast('Браузер жаңа терезені бөгеді. Рұқсат беріп, қайталаңыз.', true) }}><Printer size={18} />Басып шығару, PDF</button>
       {mine ? <><button className="btn plain" onClick={() => setPhoto(true)}><ImagePlus size={18} />Фото қосу</button><button className="btn plain" onClick={() => change({ blocks: [...blocks, { t: 'p', text: 'Жаңа абзац' }] })}><Plus size={18} />Абзац</button>{state === 'failed' && <button className="btn" onClick={() => write()}>Қайта сақтау</button>}<button className="btn plain" onClick={async () => { const p = await write(!doc.published); if (p !== undefined) toast(p === 1 ? 'Кітапханаға қосылды' : p === 2 ? 'Әкімшіге тексеруге жіберілді' : 'Кітапханадан алынды') }}><Share2 size={18} />{doc.published ? 'Кітапханадан алу' : 'Кітапханаға ұсыну'}</button></>
         : <button className="btn plain" onClick={() => out(async () => { const r = await call<{ id: string }>('POST', 'materials', { ...m, id: undefined, published: false }); toast('Көшірме өзіңізге сақталды'); go('doc/' + r.id) })}><Copy size={18} />Көшірмесін алу</button>}</div>
     {mine && <p className="sub">Кез келген ұяшықты басып, мәтінін түзетіңіз. Өзгеріс өздігінен сақталады.</p>}
     <div className="scroll"><article className={'paper' + (isWide(blocks) ? ' wide' : '')}>{blocks.map((b, i) => <div className="block" key={i + b.t}>{b.t === 'table'
-      ? <table><colgroup>{widths(b.rows[0].length).map((w, k) => <col key={k} style={{ width: w + '%' }} />)}</colgroup><tbody>{b.rows.map((r, y) => <tr key={y}>{r.map((c, x) => { const H = (b.head ? y === 0 : x === 0) ? 'th' : 'td'; return <H key={x}><Text tag="div" off={!mine} value={c} save={s => cell(i, y, x, s)} /></H> })}</tr>)}</tbody></table>
+      ? <table><colgroup>{widths(b.rows[0].length, isExam(blocks)).map((w, k) => <col key={k} style={{ width: w + '%' }} />)}</colgroup><tbody>{b.rows.map((r, y) => <tr key={y}>{r.map((c, x) => { const H = (b.head ? y === 0 : x === 0) ? 'th' : 'td'; return <H key={x}><Text tag="div" off={!mine} value={c} save={s => cell(i, y, x, s)} /></H> })}</tr>)}</tbody></table>
       : b.t === 'img' ? <figure><img src={photoUrl(b.id)} alt={b.text} /><Text tag="figcaption" off={!mine} value={b.text} save={s => set(i, { ...b, text: s })} /></figure>
+        : b.t === 'lines' || b.t === 'box' || b.t === 'page' ? <Room b={b} />
         : <Text tag={b.t === 'p' ? 'p' : (['h1', 'h2', 'h3'] as const)[Math.min(3, b.level) - 1]} off={!mine} value={b.text} save={s => set(i, { ...b, text: s })} />}
       {mine && <span className="ops">{b.t === 'table' && b.rows[0].length > 2 && <button title="Жол қосу" aria-label="Кестеге жол қосу" onClick={() => set(i, { ...b, rows: [...b.rows, Array(b.rows[0].length).fill('')] })}><Plus size={15} /></button>}<button title="Өшіру" aria-label="Бұл бөлікті өшіру" onClick={() => { if (b.t !== 'table' || confirm('Кесте өшірілсін бе?')) set(i, null) }}><Trash2 size={15} /></button></span>}</div>)}</article></div>
+    {board && blocks.length > 0 && <Stage d={asShow(md(), doc.title)} from={0} close={() => setBoard(false)} />}
     {photo && <PhotoPick close={() => setPhoto(false)} pick={(pid, name) => { change({ blocks: [...blocks, { t: 'img', id: pid, text: name }] }); setPhoto(false); toast('Фото құжаттың соңына қосылды') }} />}{user!.role === 'admin' && !mine && <p className="sub">Бұл материалды әкімші ретінде көріп отырсыз.</p>}</div>;
 }
 export function PhotoPick({ close, pick }: { close: () => void; pick: (id: string, name: string) => void }) {
