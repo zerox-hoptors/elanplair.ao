@@ -1,3 +1,4 @@
+import { splitSubjects } from '../shared/subjects.js';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 
 export type User = { id: string; email: string; name: string; role: 'admin' | 'teacher' | 'student'; school: string; subject: string; photo: string };
@@ -45,6 +46,10 @@ export const date = (t: number) => { const d = new Date(Number(t)); return `${d.
 
 export const App = createContext<{ user: User | null; status: Status; reload: () => Promise<void>; toast: (s: string, bad?: boolean) => void }>(null!);
 export const useApp = () => useContext(App);
+/** The subjects from the profile that the site knows. */
+export const ownSubjects = (user?: User | null) => splitSubjects(user?.subject).filter(s => SUBJECTS.includes(s));
+/** Where a person goes after signing in: to the grades chosen on the front page, else home. */
+export const next = () => sessionStorage.getItem('want') || 'app';
 export const go = (p: string) => { location.hash = '#/' + p };
 export function useRoute() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/');

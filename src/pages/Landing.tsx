@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { call, go, SUBJECTS, useApp } from '../api';
+import { call, go, next, SUBJECTS, useApp } from '../api';
 import { art, subjectArt } from '../art';
 import { Modes } from '../games/Modes';
 import { ART3D, COUNT3D, MODES } from '../games/list';
-import { GRADES, PERIODS } from '../../shared/price.js';
 import { LabStrip } from './Lab';
 import { LABS } from '../../shared/lab/list.js';
 import { OPENS, Picker, tenge } from './Price';
-import { Field, Logo, Note, Ornament, Subjects } from '../ui';
+import { Field, Logo, Note, Ornament, SubjectsPick } from '../ui';
 
 function Hero() {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -17,8 +16,8 @@ function Hero() {
 export function Landing() {
   const { user } = useApp();
   return <div className="landing">
-    <header className="hero"><Hero /><div className="topbar"><Logo /><nav aria-label="Бөлімдер"><a href="#docs" onClick={jump}>Құжаттар</a><a href="#play" onClick={jump}>Ойындар</a><a href="#/labs">Зертхана</a><a href="#/ubt">ҰБТ</a><a href="#price" onClick={jump}>Бағасы</a><a href="#apply" onClick={jump}>Өтініш</a></nav><a className="btn glass jointop" href="#/join">Кодпен кіру</a><a className="btn gold" href={user ? '#/app' : '#/login'}>{user ? 'Кабинет' : 'Кіру'}</a></div>
-      <div className="lead"><h1>Ұстаздың жұмыс үстелі</h1><p>ҚМЖ, БЖБ және ТЖБ бұйрық талабымен дайындалады, ал қайталау сабағы 3D ат жарысына айналады. 16 пән, <span style={{ whiteSpace: 'nowrap' }}>1–11-сынып.</span></p><div className="row"><a className="btn gold" href="#apply" onClick={jump}>Өтініш беру</a><a className="btn glass" href="#/labs">3D зертхана</a><a className="btn glass" href="#/arena">Ойынды қазір көру</a><a className="btn glass joinlead" href="#/join">Жарысқа кодпен кіру</a></div></div></header>
+    <header className="hero"><Hero /><div className="topbar"><Logo /><nav aria-label="Бөлімдер"><a href="#docs" onClick={jump}>Құжаттар</a><a href="#play" onClick={jump}>Ойындар</a><a href="#/labs">Зертхана</a><a href="#/ubt">ҰБТ</a><a href="#price" onClick={jump}>Бағасы</a>{!user && <a href="#/register">Тіркелу</a>}</nav><a className="btn glass jointop" href="#/join">Кодпен кіру</a><a className="btn gold" href={user ? '#/app' : '#/login'}>{user ? 'Кабинет' : 'Кіру'}</a></div>
+      <div className="lead"><h1>Ұстаздың жұмыс үстелі</h1><p>ҚМЖ, БЖБ және ТЖБ бұйрық талабымен дайындалады, ал қайталау сабағы 3D ат жарысына айналады. 16 пән, <span style={{ whiteSpace: 'nowrap' }}>1–11-сынып.</span></p><div className="row"><a className="btn gold" href={user ? '#/app' : '#/register'}>{user ? 'Кабинетке өту' : 'Тегін тіркелу'}</a><a className="btn glass" href="#/labs">3D зертхана</a><a className="btn glass" href="#/arena">Ойынды қазір көру</a><a className="btn glass joinlead" href="#/join">Жарысқа кодпен кіру</a></div></div></header>
     <section id="docs" className="band docs"><div><h2>Құжаттың қалпы дайын, мазмұнын ЖИ ұсынады</h2><p>Пән, сынып, тақырып пен оқу мақсатын жазасыз. Кесте, уақыт, балл мен бағалау шкаласын сайт өзі есептейді, сондықтан қосындысы әрқашан дұрыс шығады.</p>
       <dl><div><dt>ҚМЖ</dt><dd>2020 жылғы 6 сәуірдегі №130 бұйрық нысаны: паспорт бөлігі және бес бағанды сабақ барысы.</dd></div><div><dt>БЖБ, ТЖБ</dt><dd>№125 бұйрық: критерий, дескриптор, балл қою кестесі, жауап кілті. БЖБ 7–20 балл, ТЖБ 20–30 балл.</dd></div><div><dt>Аралық бағалау</dt><dd>2026 жылғы 1 қыркүйектен 2–4-сыныптарда БЖБ мен ТЖБ орнына өтеді, оған бөлек үлгі бар.</dd></div></dl></div>
       <figure className="sheet"><p>Қысқа мерзімді (сабақ) жоспар</p><table><tbody><tr><th>Бөлім</th><td>Жылулық құбылыстар</td></tr><tr><th>Сынып</th><td>8</td></tr><tr><th>Сабақтың тақырыбы</th><td>Жылу мөлшері. Меншікті жылу сыйымдылық</td></tr><tr><th>Сабақтың мақсаты</th><td>Q = cm(t₂ − t₁) формуласын есеп шығаруда қолданады</td></tr></tbody></table>
@@ -29,9 +28,9 @@ export function Landing() {
     <Pro />
     <section className="band subjects"><h2>16 пән</h2><ul>{SUBJECTS.map(s => <li key={s}><a href={`#/arena//${encodeURIComponent(s)}`}><img src={subjectArt(s)} alt="" loading="lazy" width="800" height="600" /><b>{s}</b></a></li>)}</ul></section>
     <section id="price" className="price"><div className="band"><div><h2>Бағасы</h2><p>Бір сынып айына {tenge(1500)}, жылына {tenge(3500)}. {OPENS} Керек сыныптарды белгілеңіз, сомасы өзі есептеледі.</p><p>Төлем Каспи арқылы. Ойындар мен тегін үлгілер ақысыз ашық.</p></div>
-      <Picker action={(grades, period, sum) => <button className="btn gold" disabled={!grades.length} onClick={() => { if (user) return go('price' + (grades.length === 1 ? '/' + grades[0] : '')); sessionStorage.setItem('want', `Жазылым: ${grades.join(', ')}-сынып, ${PERIODS[period]}, ${tenge(sum)}`); dispatchEvent(new Event('want')); document.getElementById('apply')?.scrollIntoView({ behavior: 'smooth' }) }}>Жазылу</button>} /></div></section>
+      <Picker action={grades => <button className="btn gold" disabled={!grades.length} onClick={() => { const to = 'price' + (grades.length === 1 ? '/' + grades[0] : ''); if (user) return go(to); sessionStorage.setItem('want', to); go('register') }}>Жазылу</button>} /></div></section>
     <Faq />
-    <section id="apply" className="apply"><div className="band"><div><h2>Аккаунт ашуға өтініш</h2><p>Тіркелуді тек әкімші жасайды. Өтінішіңізді қарап болған соң, логин мен құпиясөзді телефоныңызға не поштаңызға жібереді.</p><img src={art('books')} alt="" loading="lazy" width="800" height="600" /></div><Apply /></div></section>
+    {!user && <section id="apply" className="apply"><div className="band"><div><h2>Аккаунт ашыңыз, тегін</h2><p>Бір минут кетеді, ешкімнің рұқсатын күтпейсіз. Құжаттарыңыз сақталады, ЖИ құралдары мен ойын құрастыру ашылады.</p><img src={art('books')} alt="" loading="lazy" width="800" height="600" /></div><SignUp /></div></section>}
     <footer><Ornament /><div className="band"><Logo /><p>ЖИ дайындаған құжатты сабаққа қолданар алдында тексеріп шығыңыз.</p><a href="#/login">Кіру</a></div></footer></div>;
 }
 const FAQ = [['Төлем қалай жасалады?', 'Аккаунтыңызда сыныпты таңдайсыз, сайт соманы, Каспи нөмірін және төлем кодын көрсетеді. Аударған соң «Төледім» дейсіз, әкімші ақшаның түскенін тексеріп, сыныпты ашады.'], ['ҚМЖ-ны өзгертуге бола ма?', 'Иә. Word файлын жүктеп аласыз не «Көшіріп, өзгерту» түймесімен сайттың өзінде түзетесіз.'], ['Жазылым нені ашады?', OPENS], ['Тапсырмаларды кім жазған?', '3D зертхана мен тегін сынақтың тапсырмалары қолмен жазылған. ҰБТ нұсқалары мен олимпиада жинақтарын ЖИ құрастырады, сондықтан оқушыға бермес бұрын қарап шығыңыз.'], ['Интерактивті тақта болмаса ше?', 'Проектор, теледидар не ноутбук жетеді. Презентацияны PowerPoint қылып жүктеп, интернетсіз де көрсетесіз.'], ['Оқушылар тіркелуі керек пе?', 'Жоқ. Оқушы QR не кодпен кіріп, атын жазады.'], ['Жазылым біткенде не болады?', 'Сынып жабылады, бірақ өзіңізге көшірген материалдар мен жүктеген файлдар қалады. Ақша өздігінен алынбайды.']];
@@ -42,21 +41,20 @@ const Pro = () => <section id="lab" className="pro"><div className="band"><div><
 const SHOW = ['world', 'race', 'map', 'eagle', 'penalty', 'space'].map(id => MODES.find(m => m.id === id)!);
 function jump(e: React.MouseEvent<HTMLAnchorElement>) { e.preventDefault(); document.getElementById(e.currentTarget.getAttribute('href')!.slice(1))?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
 
-function Apply() {
-  const empty = { name: '', email: '', phone: '', school: '', subject: SUBJECTS[0], message: '' }, [f, setF] = useState(empty), [state, setState] = useState<'' | 'busy' | 'sent'>(''), [error, setError] = useState('');
-  // The price list above fills in what the visitor has chosen.
-  useEffect(() => { const f = () => { const w = sessionStorage.getItem('want'); if (w) setF(x => ({ ...x, message: w })) }; f(); addEventListener('want', f); return () => removeEventListener('want', f) }, []);
-  const on = (k: keyof typeof empty) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  if (state === 'sent') return <div className="sent" role="status"><h3>Өтінішіңіз қабылданды</h3><p>Әкімші қарап болған соң, {f.phone} нөміріне не {f.email} поштасына жауап береді.</p><button className="btn plain" onClick={() => { setF(empty); setState('') }}>Тағы бір өтініш</button></div>;
-  return <form onSubmit={async e => { e.preventDefault(); setState('busy'); setError(''); try { await call('POST', 'requests', f); setState('sent') } catch (x) { setError((x as Error).message); setState('') } }}>
-    <Field label="Аты-жөніңіз"><input required maxLength={100} autoComplete="name" value={f.name} onChange={on('name')} /></Field><Field label="Телефон"><input required type="tel" autoComplete="tel" placeholder="+7 700 000 00 00" value={f.phone} onChange={on('phone')} /></Field>
-    <Field label="Email"><input required type="email" autoComplete="email" value={f.email} onChange={on('email')} /></Field><Field label="Пән"><Subjects value={f.subject} set={s => setF({ ...f, subject: s })} /></Field>
-    <Field label="Мектеп"><input maxLength={150} value={f.school} onChange={on('school')} /></Field><Field label="Қосымша хабарлама (міндетті емес)"><textarea rows={2} maxLength={1000} value={f.message} onChange={on('message')} /></Field>
-    {error && <Note bad>{error}</Note>}<button className="btn" disabled={state === 'busy'}>{state === 'busy' ? 'Жіберілуде…' : 'Өтініш жіберу'}</button></form>;
+/** Anybody opens an account at once; nobody has to wait for the administrator. */
+function SignUp({ page }: { page?: boolean }) {
+  const { reload } = useApp(), [f, setF] = useState({ name: '', email: '', password: '', school: '', subject: '' }), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const on = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+  return <form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { await call('POST', 'register', f); await reload(); go(next()) } catch (x) { setError((x as Error).message); setBusy(false) } }}>{page && <h1>Тіркелу</h1>}
+    <Field label="Аты-жөніңіз"><input required maxLength={100} autoComplete="name" value={f.name} onChange={on('name')} /></Field><Field label="Email"><input required type="email" maxLength={150} autoComplete="username" value={f.email} onChange={on('email')} /></Field>
+    <Field label="Құпиясөз" hint="Кемінде 8 таңба."><input required type="password" minLength={8} maxLength={200} autoComplete="new-password" value={f.password} onChange={on('password')} /></Field>
+    <SubjectsPick label="Пәндеріңіз (міндетті емес)" value={f.subject} set={subject => setF({ ...f, subject })} /><Field label="Мектеп (міндетті емес)"><input maxLength={150} value={f.school} onChange={on('school')} /></Field>
+    {error && <Note bad>{error}</Note>}<button className="btn" disabled={busy}>{busy ? 'Ашылуда…' : 'Аккаунт ашу'}</button>{page && <p>Аккаунтыңыз бар ма? <a href="#/login">Кіріңіз</a></p>}</form>;
 }
+export const Register = () => <div className="login"><a href="#/"><Logo /></a><SignUp page /><p className="credit">Сурет: seashxlls, CC BY-SA 4.0, кеңейтілді</p></div>;
 export function Login() {
   const { reload, status } = useApp(), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   return <div className="login"><a href="#/"><Logo /></a><form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { await call('POST', 'login', { email, password }); await reload() } catch (x) { setError((x as Error).message) } setBusy(false) }}>
     <h1>Кіру</h1><Field label="Логин (email)"><input required type="email" autoComplete="username" autoFocus value={email} onChange={e => setEmail(e.target.value)} /></Field><Field label="Құпиясөз"><input required type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} /></Field>
-    {error && <Note bad>{error}</Note>}{!status.admin && <Note>Әкімші аккаунты әлі бапталмаған: серверге ADMIN_EMAIL мен ADMIN_PASSWORD енгізу керек.</Note>}<button className="btn" disabled={busy}>{busy ? 'Тексерілуде…' : 'Кіру'}</button><p>Аккаунт жоқ па? <a href="#/" onClick={() => setTimeout(() => document.getElementById('apply')?.scrollIntoView(), 150)}>Өтініш беріңіз</a></p></form><p className="credit">Сурет: seashxlls, CC BY-SA 4.0, кеңейтілді</p></div>;
+    {error && <Note bad>{error}</Note>}{!status.admin && <Note>Әкімші аккаунты әлі бапталмаған: серверге ADMIN_EMAIL мен ADMIN_PASSWORD енгізу керек.</Note>}<button className="btn" disabled={busy}>{busy ? 'Тексерілуде…' : 'Кіру'}</button><p>Аккаунт жоқ па? <a href="#/register">Тегін ашыңыз</a></p></form><p className="credit">Сурет: seashxlls, CC BY-SA 4.0, кеңейтілді</p></div>;
 }

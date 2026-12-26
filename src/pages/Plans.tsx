@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Download, Loader2, Sparkles, X } from 'lucide-react';
-import { call, go, SUBJECTS, useApp } from '../api';
+import { call, go, SUBJECTS, ownSubjects, useApp } from '../api';
 import { docxBlob, save } from '../export';
 import { link, TOOLS } from '../media/kinds';
 import { steady } from '../media/steady';
 import { Field, Grades, Note, Subjects, Writing } from '../ui';
 
-const useBase = () => { const { user } = useApp(); return useState({ subject: SUBJECTS.includes(user!.subject) ? user!.subject : SUBJECTS[0], grade: 5, language: 'kk', minutes: 45, teacher: user!.name, school: user!.school, notes: '' }) };
+const useBase = () => { const { user } = useApp(); return useState({ subject: ownSubjects(user)[0] || SUBJECTS[0], grade: 5, language: 'kk', minutes: 45, teacher: user!.name, school: user!.school, notes: '' }) };
 
 // ---------- Year plan ----------
 export type Quarter = [string, string];

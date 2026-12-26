@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import QRCode from 'qrcode';
 import { Box, Camera, Copy, Download, FileDown, Images, Loader2, Maximize, Mic, Pause, Pencil, Play, Presentation, Printer, RefreshCw, Share2, Sparkles, Video, X } from 'lucide-react';
-import { call, go, shrink, SUBJECTS, useApp, useLoad, type Material } from '../api';
+import { call, go, shrink, SUBJECTS, ownSubjects, useApp, useLoad, type Material } from '../api';
 import { photoUrl, save as download } from '../export';
 import { sheetHtml, savePptxShow } from '../media/files';
 import { decode, draw, play, timing, toWav, tune, videoType, type Reel, type Scene } from '../media/film';
@@ -40,7 +40,7 @@ export function Make({ tool, id }: { tool: Tool; id?: string }) {
   return id ? <Result key={id} tool={tool} id={id} /> : <Create key={tool} tool={tool} />;
 }
 function Create({ tool }: { tool: Tool }) {
-  const { user, status, toast } = useApp(), info = INFO[tool], [f, setF] = useState(() => { const o = { subject: SUBJECTS.includes(user!.subject) ? user!.subject : SUBJECTS[0], grade: 5, language: 'kk', topic: '', objective: '', goal: '', notes: '', source: '' }; try { Object.assign(o, JSON.parse(sessionStorage.getItem('make') || '{}')) } catch { /* start fresh */ } return { ...o, count: info.count?.[2] || 0, style: info.style?.[1][0][0] || '' } });
+  const { user, status, toast } = useApp(), info = INFO[tool], [f, setF] = useState(() => { const o = { subject: ownSubjects(user)[0] || SUBJECTS[0], grade: 5, language: 'kk', topic: '', objective: '', goal: '', notes: '', source: '' }; try { Object.assign(o, JSON.parse(sessionStorage.getItem('make') || '{}')) } catch { /* start fresh */ } return { ...o, count: info.count?.[2] || 0, style: info.style?.[1][0][0] || '' } });
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), sec = useWait(busy), put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x }));
   useEffect(() => { const { subject, grade, language, topic, objective, goal } = f; sessionStorage.setItem('make', JSON.stringify({ subject, grade, language, topic, objective, goal })) }, [f]);
   const store = async (data: Data, title: string) => { const r = await call<{ id: string }>('POST', 'materials', { title: title.slice(0, 200), subject: f.subject, grade: f.grade, kind: TOOLS[tool], content: JSON.stringify(data) }); return r.id };

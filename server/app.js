@@ -2,6 +2,7 @@ import { aiReady, chat, generateMaterial, generateImage, listen, AIError } from 
 import { isTool, make, song, speech } from './media.js';
 import { livePupil, liveTeacher } from './live.js';
 import { questPupil, questTeacher } from './quest.js';
+import { joinSubjects } from '../shared/subjects.js';
 import { payAdmin, payTeacher } from './pay.js';
 import { extraOpen, extraUser } from './extra.js';
 
@@ -74,6 +75,25 @@ export async function api(req, env, db) {
     if (token) await db.run('DELETE FROM sessions WHERE token=?', await digest(token));
     return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0` });
   }
+  const enter = async (id, now, ...more) => {
+    const session = crypto.randomUUID() + crypto.randomUUID();
+    await db.batch([...more, ['DELETE FROM sessions WHERE expires<?', now], ['INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)', await digest(session), id, now + WEEK]]);
+    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=${session}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${WEEK / 1000}` });
+  };
+  // Anybody may open an account; it is always a plain teacher's one.
+  if (at('POST', 'register')) {
+    const name = cut(body.name, 100), email = cut(body.email, 150).toLowerCase(), password = String(body.password || ''), id = crypto.randomUUID(), now = Date.now();
+    if (!name || !isEmail(email)) return err('Аты-жөніңіз бен email-ді дұрыс жазыңыз.');
+    if (password.length < 8 || password.length > 200) return err('Құпиясөз кемінде 8 таңба болуы керек.');
+    // A whole school may sit behind one address.
+    if (!await allow('register:' + ip, 40, 3_600_000)) return err('Бұл желіден тым көп аккаунт ашылды. Бір сағаттан кейін қайталаңыз.', 429);
+    const taken = () => err('Бұл email тіркелген. «Кіру» бетінен кіріңіз.', 409);
+    // The administrator's address is never given away, even before their first login.
+    if (email === adminEmail || await db.first('SELECT id FROM users WHERE email=?', email)) return taken();
+    const r = await db.run("INSERT INTO users(id,email,name,password,role,created) VALUES(?,?,?,?,'teacher',?) ON CONFLICT DO NOTHING", id, email, name, await hashPassword(password), now);
+    if (!r.rowsAffected) return taken();
+    return enter(id, now, ["INSERT INTO profiles(user_id,school,subject,photo) VALUES(?,?,?,'')", id, cut(body.school, 150), joinSubjects(body.subject)]);
+  }
   if (at('POST', 'login')) {
     const email = cut(body.email, 150).toLowerCase(), password = String(body.password || '').slice(0, 200), now = Date.now(), key = `login:${ip}:${email}`;
     if (!await allow(key, 10, 900_000)) return err('Тым көп әрекет жасалды. 15 минуттан кейін қайталаңыз.', 429);
@@ -87,13 +107,7 @@ export async function api(req, env, db) {
     const expected = found?.password || await hashPassword('-', 'dummy');
     const ok = equal(expected, await hashPassword(password, expected.split(':')[0]));
     if (!found || !ok) return err('Логин немесе құпиясөз қате.', 401);
-    const session = crypto.randomUUID() + crypto.randomUUID();
-    await db.batch([
-      ['DELETE FROM attempts WHERE key=? OR until<?', await digest(key), now],
-      ['DELETE FROM sessions WHERE expires<?', now],
-      ['INSERT INTO sessions(token,user_id,expires) VALUES(?,?,?)', await digest(session), found.id, now + WEEK],
-    ]);
-    return json({ ok: true }, 200, { 'Set-Cookie': `${COOKIE}=${session}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${WEEK / 1000}` });
+    return enter(found.id, now, ['DELETE FROM attempts WHERE key=? OR until<?', await digest(key), now]);
   }
   if (at('POST', 'requests')) {
     const name = cut(body.name, 100), email = cut(body.email, 150).toLowerCase(), phone = cut(body.phone, 30);
@@ -102,7 +116,7 @@ export async function api(req, env, db) {
     // A repeat replaces the pending request. The reply never reveals whether an account exists.
     await db.batch([
       ["DELETE FROM requests WHERE email=? AND status='new'", email],
-      ["INSERT INTO requests(id,name,email,phone,school,subject,message,status,created) VALUES(?,?,?,?,?,?,?,'new',?)", crypto.randomUUID(), name, email, phone, cut(body.school, 150), cut(body.subject, 100), cut(body.message, 1000), Date.now()],
+      ["INSERT INTO requests(id,name,email,phone,school,subject,message,status,created) VALUES(?,?,?,?,?,?,?,'new',?)", crypto.randomUUID(), name, email, phone, cut(body.school, 150), joinSubjects(body.subject), cut(body.message, 1000), Date.now()],
     ]);
     return json({ ok: true });
   }
@@ -137,7 +151,7 @@ export async function api(req, env, db) {
     if (photo && (photo.length > 300_000 || !PHOTO.test(photo))) return err('Фото JPG, PNG немесе WEBP болуы керек.');
     await db.batch([
       ['UPDATE users SET name=? WHERE id=?', name, user.id],
-      ['INSERT INTO profiles(user_id,school,subject,photo) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET school=excluded.school,subject=excluded.subject,photo=excluded.photo', user.id, cut(body.school, 150), cut(body.subject, 100), photo],
+      ['INSERT INTO profiles(user_id,school,subject,photo) VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET school=excluded.school,subject=excluded.subject,photo=excluded.photo', user.id, cut(body.school, 150), joinSubjects(body.subject), photo],
     ]);
     return json({ ok: true });
   }
@@ -186,7 +200,7 @@ export async function api(req, env, db) {
       if (method === 'POST') {
         const list = [
           ["INSERT INTO users(id,email,name,password,role,created) VALUES(?,?,?,?,'teacher',?)", id, email, name, await hashPassword(password), Date.now()],
-          ["INSERT INTO profiles(user_id,school,subject,photo) VALUES(?,?,?,'')", id, cut(body.school, 150), cut(body.subject, 100)],
+          ["INSERT INTO profiles(user_id,school,subject,photo) VALUES(?,?,?,'')", id, cut(body.school, 150), joinSubjects(body.subject)],
         ];
         if (body.requestId) list.push(["UPDATE requests SET status='approved' WHERE id=?", cut(body.requestId, 60)]);
         await db.batch(list);

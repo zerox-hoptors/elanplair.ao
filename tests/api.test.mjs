@@ -112,3 +112,25 @@ test('only the main administrator gives and takes the administrator role', async
   assert.equal((await call('PATCH', 'users', { id: ids.c, name: 'c2', email: 'c@x.kz' }, a)).status, 200);
   assert.equal(await role(ids.a, false, boss), 200); assert.equal((await call('GET', 'users', null, a)).status, 403);
 });
+
+test('a teacher keeps up to four subjects at once', async () => {
+  const { call, login } = await setup(), of = async c => (await call('GET', 'me', null, c)).user.subject, reg = b => call('POST', 'register', { name: 'A', password: 'good-pass-1', ...b });
+  const { cookie } = await reg({ email: 'a@x.kz', subject: 'Физика, Химия,Биология , Физика' }); assert.equal(await of(cookie), 'Физика, Химия, Биология');
+  const save = subject => call('POST', 'profile', { name: 'A', subject }, cookie);
+  await save('Физика, Химия, Биология, География, Алгебра'); assert.equal(await of(cookie), 'Физика, Химия, Биология, География');
+  await save('Алгебра'); assert.equal(await of(cookie), 'Алгебра'); await save(''); assert.equal(await of(cookie), '');
+  const boss = await login(env.ADMIN_EMAIL, env.ADMIN_PASSWORD); await call('POST', 'users', { name: 'B', email: 'b@x.kz', password: 'good-pass-1', subject: 'Алгебра, Геометрия' }, boss);
+  assert.equal((await call('GET', 'users', null, boss)).users.find(u => u.email === 'b@x.kz').subject, 'Алгебра, Геометрия');
+});
+
+test('anybody opens an account, always a plain teacher, never on a taken address', async () => {
+  const { call } = await setup(), reg = b => call('POST', 'register', { name: 'x', password: 'good-pass-1', ...b });
+  const a = await reg({ email: 'A@x.kz', role: 'admin' }); assert.equal(a.status, 200);
+  const { user } = await call('GET', 'me', null, a.cookie); assert.deepEqual([user.email, user.role], ['a@x.kz', 'teacher']);
+  assert.equal((await call('GET', 'users', null, a.cookie)).status, 403); assert.equal((await call('POST', 'login', { email: 'a@x.kz', password: 'good-pass-1' })).status, 200);
+  assert.equal((await reg({ email: 'a@x.kz' })).status, 409); assert.equal((await reg({ email: 'BOSS@school.test' })).status, 409, 'the administrator has not signed in yet');
+  for (const b of [{ email: 'nope' }, { email: 'c@x.kz', password: 'short' }, { email: 'c@x.kz', name: ' ' }]) assert.equal((await reg(b)).status, 400);
+  assert.equal((await call('POST', 'login', { email: env.ADMIN_EMAIL, password: env.ADMIN_PASSWORD })).status, 200);
+  assert.deepEqual((await Promise.all([1, 2].map(() => reg({ email: 'twin@x.kz' })))).map(r => r.status).sort(), [200, 409]);
+  let last; for (let i = 0; i < 40; i++) last = (await reg({ email: 'n' + i + '@x.kz' })).status; assert.equal(last, 429);
+});

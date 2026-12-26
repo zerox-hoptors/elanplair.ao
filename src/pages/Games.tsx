@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Copy, Download, DoorOpen, Loader2, Pencil, Play, Plus, Radio, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { bankSet, type GameSet, type Question } from '../bank';
-import { call, GAME, go, SUBJECTS, useApp, useLoad, useRoute, type Material } from '../api';
+import { call, GAME, go, SUBJECTS, ownSubjects, useApp, useLoad, useRoute, type Material } from '../api';
 import { ART3D, MODES } from '../games/list';
 import { Modes } from '../games/Modes';
 import { Player } from '../games/Player';
@@ -37,7 +37,7 @@ function BriefFields({ b, put, lesson }: { b: Brief; put: (x: Partial<Brief>) =>
 }
 /** Topic in, a saved set of questions out, ready for every game. */
 function Maker({ play, made, set, saved }: { play: (s: GameSet, mode: string) => void; made: (s: GameSet, id: string) => void; set: GameSet | null; saved: string }) {
-  const { user, status, toast } = useApp(), [topic, setTopic] = useState(''), [subject, setSubject] = useState(user?.subject && SUBJECTS.includes(user.subject) ? user.subject : SUBJECTS[0]), [grade, setGrade] = useState(5), [count, setCount] = useState(10), [language, setLanguage] = useState('kk'), [brief, setBrief] = useState(EMPTY), [busy, setBusy] = useState(false), [error, setError] = useState(''), [share, setShare] = useState('');
+  const { user, status, toast } = useApp(), [topic, setTopic] = useState(''), [subject, setSubject] = useState(ownSubjects(user)[0] || SUBJECTS[0]), [grade, setGrade] = useState(5), [count, setCount] = useState(10), [language, setLanguage] = useState('kk'), [brief, setBrief] = useState(EMPTY), [busy, setBusy] = useState(false), [error, setError] = useState(''), [share, setShare] = useState('');
   const make = async (e: React.FormEvent) => {
     e.preventDefault(); if (!topic.trim()) { toast('Тақырыпты жазыңыз.', true); return }
     setBusy(true); setError('');
@@ -54,7 +54,7 @@ function Maker({ play, made, set, saved }: { play: (s: GameSet, mode: string) =>
       <details><summary>Сұрақтар мен жауаптар</summary><ol>{set.questions.map((q, i) => <li key={i}>{q.q} <b>{q.options[q.answer]}</b></li>)}</ol><ul>{set.pairs.map(p => <li key={p[0]}><b>{p[0]}</b>: {p[1]}</li>)}</ul></details><h2>Осы сұрақтармен ойнау</h2><Modes pick={m => play(set, m)} /></div>}{share && <Share url={share} close={() => setShare('')} />}</section>;
 }
 export function Arena({ open }: { open?: boolean }) {
-  const [, m = '', sub] = useRoute(), { user } = useApp(), name = decodeURIComponent(sub || ''), [mode, setMode] = useState(open && MODES.some(x => x.id === m) ? m : ''), [subject, setSubject] = useState(SUBJECTS.includes(name) ? name : user?.subject && SUBJECTS.includes(user.subject) ? user.subject : 'Қазақ тілі');
+  const [, m = '', sub] = useRoute(), { user } = useApp(), name = decodeURIComponent(sub || ''), [mode, setMode] = useState(open && MODES.some(x => x.id === m) ? m : ''), [subject, setSubject] = useState(SUBJECTS.includes(name) ? name : ownSubjects(user)[0] || 'Қазақ тілі');
   const bank = useMemo(() => bankSet(subject), [subject]), [chosen, setChosen] = useState<{ set: GameSet; id: string } | null>(null), set = chosen?.set || bank, [ai, setAi] = useState<{ set: GameSet; id: string } | null>(null), [own, setOwn] = useState<GameSet | null>(null), html = useHtml();
   useEffect(() => { if (open && MODES.some(x => x.id === m)) setMode(m); if (!open && m === 'play' && MODES.some(x => x.id === sub)) { setMode(sub); return () => setMode('') } }, [m, sub]);
   if (mode) return <Player set={own || set} mode={mode} save={m => html.save(own || set, m)} exit={() => { setMode(''); setOwn(null); if (open) go('arena//' + encodeURIComponent(subject)); else if (m === 'play') go('games') }} />;
@@ -100,7 +100,7 @@ function SharedGame({ game }: { game: { title: string; subject: string; grade: n
 const blankQ = (): Question => ({ q: '', options: ['', '', '', ''], answer: 0, why: '' });
 export function GameEditor({ id }: { id: string }) {
   const fresh = id === 'new' || !id, { user, status, toast } = useApp(), [loaded, setLoaded] = useState(fresh), [fail, setFail] = useState('');
-  const [f, setF] = useState({ title: '', subject: user!.subject || SUBJECTS[0], grade: 5, questions: [blankQ()], pairs: [['', '']] as [string, string][] }), [mine, setMine] = useState(true), [topic, setTopic] = useState(''), [brief, setBrief] = useState(EMPTY), [count, setCount] = useState(10), [busy, setBusy] = useState(''), [mode, setMode] = useState(''), [pick, setPick] = useState(false), [share, setShare] = useState(''), html = useHtml();
+  const [f, setF] = useState({ title: '', subject: ownSubjects(user)[0] || SUBJECTS[0], grade: 5, questions: [blankQ()], pairs: [['', '']] as [string, string][] }), [mine, setMine] = useState(true), [topic, setTopic] = useState(''), [brief, setBrief] = useState(EMPTY), [count, setCount] = useState(10), [busy, setBusy] = useState(''), [mode, setMode] = useState(''), [pick, setPick] = useState(false), [share, setShare] = useState(''), html = useHtml();
   useEffect(() => { if (!fresh) call<{ material: Material; mine: boolean }>('GET', 'material?id=' + id).then(r => { setF({ ...parse(r.material), grade: r.material.grade }); setMine(r.mine); setLoaded(true) }, e => setFail(e.message)) }, [id]);
   const put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x })), putQ = (i: number, x: Partial<Question>) => put({ questions: f.questions.map((q, k) => k === i ? { ...q, ...x } : q) });
   const clean = () => ({ questions: f.questions.map(q => ({ ...q, q: q.q.trim(), options: q.options.map(o => o.trim()) })).filter(q => q.q && q.options.every(Boolean) && new Set(q.options).size === 4), pairs: f.pairs.map(p => [p[0].trim(), p[1].trim()] as [string, string]).filter(p => p[0] && p[1]) });

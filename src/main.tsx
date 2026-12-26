@@ -7,9 +7,9 @@ import './tex';
 import { lazy, StrictMode, Suspense, useCallback, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Bot, CreditCard, DoorOpen, FileText, FlaskConical, FolderOpen, Gamepad2, GraduationCap, Trophy, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';
-import { App, call, go, useRoute, type Status, type User } from './api';
+import { App, call, go, next, useRoute, type Status, type User } from './api';
 import { Avatar, Logo, Note, Ornament, Spin, Open } from './ui';
-import { Landing, Login } from './pages/Landing';
+import { Landing, Login, Register } from './pages/Landing';
 import { Dashboard, LibraryPage, MinePage } from './pages/Home';
 import { Editor, Studio } from './pages/Docs';
 import { Arena, GameEditor, Shared } from './pages/Games';
@@ -45,8 +45,8 @@ function Root() {
   useEffect(() => { reload() }, [reload]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4500); return () => clearTimeout(t) }, [msg]);
   useEffect(() => setOpen(false), [page, id, sub]);
-  const open2 = ['', 'login', 'play', 'arena', 'join', 'q', 'labs', 'lab', 'ubt', 'olymp'].includes(page);
-  useEffect(() => { if (user === null && !open2) go('login'); if (user && page === 'login') go('app') }, [user, page, open2]);
+  const open2 = ['', 'login', 'register', 'play', 'arena', 'join', 'q', 'labs', 'lab', 'ubt', 'olymp'].includes(page);
+  useEffect(() => { if (user === null && !open2) go('login'); if (user && (page === 'login' || page === 'register')) go(next()) }, [user, page, open2]);
 
   let view;
   if (page === 'play') view = <Shared key={id} id={id} />;
@@ -56,7 +56,7 @@ function Root() {
   else if (user === undefined) view = <Spin />;
   else if (!page) view = <Landing />;
   else if (!user && ['labs', 'lab', 'ubt', 'olymp'].includes(page)) view = <Open>{page === 'labs' ? <LabsPage key={id} first={id} /> : page === 'lab' ? <LabPage key={id} id={id || ''} /> : page === 'ubt' ? <UbtPage /> : <OlympPage first={id} />}</Open>;
-  else if (!user) view = <Login />;
+  else if (!user) view = page === 'register' ? <Register /> : <Login />;
   else if (page === 'quest') view = <Suspense fallback={<Spin />}><Quest key={id} id={id} /></Suspense>;
   else if (page === 'live') view = <Host key={id} id={id} />;
   else {
@@ -69,6 +69,6 @@ function Root() {
       <main className="work"><Suspense fallback={<Spin />}>{body}</Suspense></main>
       <nav className="dock" aria-label="Жылдам мәзір">{DOCK.map(([p, name, I]) => <a key={p} href={'#/' + p} aria-current={!open && here.split('/')[0] === p ? 'page' : undefined}><I size={22} />{name}</a>)}<button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={22} /> : <Menu size={22} />}Мәзір</button></nav></div>;
   }
-  return <App.Provider value={{ user: user ?? null, status, reload, toast }}>{!status.db && <Note bad>Дерекқор қосылмаған. Серверге TURSO_DATABASE_URL мен TURSO_AUTH_TOKEN енгізу керек; оған дейін аккаунтқа кіру мен өтініш жұмыс істемейді.</Note>}{view}{msg && <div key={msg.n} className={'toast' + (msg.bad ? ' bad' : '')} role={msg.bad ? 'alert' : 'status'}>{msg.s}</div>}</App.Provider>;
+  return <App.Provider value={{ user: user ?? null, status, reload, toast }}>{!status.db && <Note bad>Дерекқор қосылмаған. Серверге TURSO_DATABASE_URL мен TURSO_AUTH_TOKEN енгізу керек; оған дейін аккаунтқа кіру мен тіркелу жұмыс істемейді.</Note>}{view}{msg && <div key={msg.n} className={'toast' + (msg.bad ? ' bad' : '')} role={msg.bad ? 'alert' : 'status'}>{msg.s}</div>}</App.Provider>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>);

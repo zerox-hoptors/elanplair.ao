@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy, FileDown, ImagePlus, Loader2, Plus, Presentation, Printer, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { assessmentError, blankAssessment, blankLesson, isAssessment, isLesson, LIMITS, maxPoints, renderAssessment, renderLesson } from '../../shared/docs.js';
-import { call, go, useApp, useLoad, type Material } from '../api';
+import { call, go, ownSubjects, useApp, useLoad, type Material } from '../api';
 import { isWide, parseBlocks, photoUrl, printDoc, saveDocx, savePptx, toMarkdown, widths, type Block } from '../export';
 import { Field, Grades, Modal, Note, Spin, Subjects, Writing } from '../ui';
 
@@ -16,7 +16,7 @@ const PRACTICAL = ['Көркем еңбек'];
 export function Studio({ first }: { first?: string }) {
   const { user, status, toast } = useApp();
   const [f, setF] = useState(() => {
-    const base = { kind: 'ҚМЖ', subject: user!.subject || 'Қазақ тілі', grade: 5, topic: '', section: '', objective: '', notes: '', date: '', quarter: '1', language: 'kk', minutes: 45, points: 10, slides: 8, sub: '', count: 10, source: '', teacher: user!.name, school: user!.school };
+    const base = { kind: 'ҚМЖ', subject: ownSubjects(user)[0] || 'Қазақ тілі', grade: 5, topic: '', section: '', objective: '', notes: '', date: '', quarter: '1', language: 'kk', minutes: 45, points: 10, slides: 8, sub: '', count: 10, source: '', teacher: user!.name, school: user!.school };
     try { Object.assign(base, JSON.parse(sessionStorage.getItem('studio') || '{}')) } catch { /* start fresh */ }
     const k = decodeURIComponent(first || '');
     if ([...MAIN, ...MORE].includes(k)) base.kind = k;

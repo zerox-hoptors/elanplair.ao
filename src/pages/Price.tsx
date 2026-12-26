@@ -36,6 +36,7 @@ export function PricePage({ first }: { first?: string }) {
   const { user, toast } = useApp(), { data, error, reload } = useLoad<Plan>('plan'), [busy, setBusy] = useState(false), g = Number(first), waiting = data?.orders.some(o => o.status === 'sent'), open = data?.orders.find(o => o.status === 'open'), past = data?.orders.filter(o => o.status !== 'open') || [];
   // While the administrator is checking, the page looks again by itself.
   useEffect(() => { if (!waiting) return; const t = setInterval(() => { if (!document.hidden) reload() }, 20_000); return () => clearInterval(t) }, [waiting]);
+  useEffect(() => sessionStorage.removeItem('want'), []);
   if (error) return <Note bad>{error}</Note>; if (!data) return <Spin />;
   const buy = async (grades: number[], period: Period) => { setBusy(true); try { await call('POST', 'plan', { grades, period }); reload(); scrollTo(0, 0) } catch (e) { toast((e as Error).message, true) } setBusy(false) }, mine = Object.entries(data.access);
   return <><h1>Жазылым</h1><p className="sub">{OPENS} Ойындар, құжат құрау мен ЖИ құралдары аккаунтыңызда бұрынғыдай қала береді.</p>
