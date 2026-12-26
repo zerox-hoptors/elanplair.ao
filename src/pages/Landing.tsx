@@ -45,13 +45,17 @@ function jump(e: React.MouseEvent<HTMLAnchorElement>) { e.preventDefault(); docu
 function SignUp({ page }: { page?: boolean }) {
   const { reload } = useApp(), [f, setF] = useState({ name: '', email: '', password: '', school: '', subject: '' }), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const on = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  return <form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { await call('POST', 'register', f); await reload(); go(next()) } catch (x) { setError((x as Error).message); setBusy(false) } }}>{page && <h1>Тіркелу</h1>}
+  return <form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { await call('POST', 'register', { ...f, invite: sessionStorage.getItem('invite') || undefined }); sessionStorage.removeItem('invite'); await reload(); go(next()) } catch (x) { setError((x as Error).message); setBusy(false) } }}>{page && <h1>Тіркелу</h1>}
     <Field label="Аты-жөніңіз"><input required maxLength={100} autoComplete="name" value={f.name} onChange={on('name')} /></Field><Field label="Email"><input required type="email" maxLength={150} autoComplete="username" value={f.email} onChange={on('email')} /></Field>
     <Field label="Құпиясөз" hint="Кемінде 8 таңба."><input required type="password" minLength={8} maxLength={200} autoComplete="new-password" value={f.password} onChange={on('password')} /></Field>
     <SubjectsPick label="Пәндеріңіз (міндетті емес)" value={f.subject} set={subject => setF({ ...f, subject })} /><Field label="Мектеп (міндетті емес)"><input maxLength={150} value={f.school} onChange={on('school')} /></Field>
     {error && <Note bad>{error}</Note>}<button className="btn" disabled={busy}>{busy ? 'Ашылуда…' : 'Аккаунт ашу'}</button>{page && <p>Аккаунтыңыз бар ма? <a href="#/login">Кіріңіз</a></p>}</form>;
 }
-export const Register = () => <div className="login"><a href="#/"><Logo /></a><SignUp page /><p className="credit">Сурет: seashxlls, CC BY-SA 4.0, кеңейтілді</p></div>;
+/** A colleague's link carries their code; it is kept until the account is opened. */
+export function Register({ invite }: { invite?: string }) {
+  useEffect(() => { if (invite) sessionStorage.setItem('invite', invite) }, [invite]);
+  return <div className="login"><a href="#/"><Logo /></a><SignUp page /><p className="credit">Сурет: seashxlls, CC BY-SA 4.0, кеңейтілді</p></div>;
+}
 export function Login() {
   const { reload, status } = useApp(), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
   return <div className="login"><a href="#/"><Logo /></a><form onSubmit={async e => { e.preventDefault(); setBusy(true); setError(''); try { await call('POST', 'login', { email, password }); await reload() } catch (x) { setError((x as Error).message) } setBusy(false) }}>

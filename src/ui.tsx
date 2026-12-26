@@ -62,3 +62,9 @@ export function Left() {
   if (!user || !status.ai || !data || data.admin) return null;
   return <p className={'aileft' + (data.left ? '' : ' none')} role="status">{data.left ? <>ЖИ: <b>{data.left}</b> рет қалды. 5 сағатта {data.times} рет.</> : <>ЖИ шегі бітті, <b>{data.minutes} минуттан</b> кейін ашылады.</>}</p>;
 }
+
+/** The administrator's word to everybody; it stays until the teacher closes it. */
+export function NoticeBar({ n }: { n: { id: string; title: string; text: string } }) {
+  const [gone, setGone] = useState(() => { try { return localStorage.getItem('notice') } catch { return '' } });
+  return gone === n.id ? null : <div className="noticebar" role="status"><p><b>{n.title}</b> {n.text}</p><button className="icon" aria-label="Хабарландыруды жабу" onClick={() => { try { localStorage.setItem('notice', n.id) } catch { /* private window */ } setGone(n.id) }}><X size={18} /></button></div>;
+}
