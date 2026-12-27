@@ -5,7 +5,7 @@ import { Modes } from '../games/Modes';
 import { ART3D, COUNT3D, MODES } from '../games/list';
 import { LabStrip } from './Lab';
 import { LABS } from '../../shared/lab/list.js';
-import { OPENS, Picker, tenge } from './Price';
+import { Cost, OPENS, Picker } from './Price';
 import { Field, Logo, Note, Ornament, SubjectsPick } from '../ui';
 
 function Hero() {
@@ -27,7 +27,7 @@ export function Landing() {
       <Modes pick={id => go('arena/' + id)} /></div></section>
     <Pro />
     <section className="band subjects"><h2>16 пән</h2><ul>{SUBJECTS.map(s => <li key={s}><a href={`#/arena//${encodeURIComponent(s)}`}><img src={subjectArt(s)} alt="" loading="lazy" width="800" height="600" /><b>{s}</b></a></li>)}</ul></section>
-    <section id="price" className="price"><div className="band"><div><h2>Бағасы</h2><p>Бір сынып айына {tenge(1500)}, жылына {tenge(3500)}. {OPENS} Керек сыныптарды белгілеңіз, сомасы өзі есептеледі.</p><p>Төлем Каспи арқылы. Ойындар мен тегін үлгілер ақысыз ашық.</p></div>
+    <section id="price" className="price"><div className="band"><div><h2>Бағасы</h2><p>Бір сынып айына <Cost p="month" />, жылына <Cost p="year" />. {OPENS} Керек сыныптарды белгілеңіз, сомасы өзі есептеледі.</p><p>Төлем Каспи арқылы. Ойындар мен тегін үлгілер ақысыз ашық.</p></div>
       <Picker action={grades => <button className="btn gold" disabled={!grades.length} onClick={() => { const to = 'price' + (grades.length === 1 ? '/' + grades[0] : ''); if (user) return go(to); sessionStorage.setItem('want', to); go('register') }}>Жазылу</button>} /></div></section>
     <Faq />
     {!user && <section id="apply" className="apply"><div className="band"><div><h2>Аккаунт ашыңыз, тегін</h2><p>Бір минут кетеді, ешкімнің рұқсатын күтпейсіз. Құжаттарыңыз сақталады, ЖИ құралдары мен ойын құрастыру ашылады.</p><img src={art('books')} alt="" loading="lazy" width="800" height="600" /></div><SignUp /></div></section>}

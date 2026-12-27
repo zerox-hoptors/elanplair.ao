@@ -26,7 +26,7 @@ import './paid.css';
 import { PricePage } from './pages/Price';
 import { JournalPage } from './pages/Journal';
 import { LettersPage } from './pages/Desk';
-import { PRICES } from '../shared/price.js';
+import { setTariff } from './pages/Price';
 import { NoticeBar } from './ui';
 import { LabPage, LabsPage } from './pages/Lab';
 import { OlympPage, UbtPage } from './pages/Ubt';
@@ -44,7 +44,7 @@ function Root() {
   const reload = useCallback(async () => {
     const [m, s] = await Promise.allSettled([call<{ user: User | null }>('GET', 'me'), call<Status>('GET', 'status')]);
     setUser(m.status === 'fulfilled' ? m.value.user : null);
-    if (s.status === 'fulfilled') { Object.assign(PRICES, s.value.prices); setStatus(s.value) }
+    if (s.status === 'fulfilled') { setTariff(s.value.tariff); setStatus(s.value) }
   }, []);
   const toast = useCallback((s: string, bad?: boolean) => setMsg({ s, bad, n: Date.now() }), []);
   useEffect(() => { reload() }, [reload]);
