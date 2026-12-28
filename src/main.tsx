@@ -9,7 +9,7 @@ import { createRoot } from 'react-dom/client';
 import { Bot, ClipboardCheck, ClipboardList, CreditCard, DoorOpen, FileText, FlaskConical, FolderOpen, Gamepad2, GraduationCap, Trophy, Home, Image, Library, LogOut, Menu, QrCode, Radio, ShieldCheck, Sparkles, TimerReset, X } from 'lucide-react';
 import { App, call, go, next, useRoute, type Status, type User } from './api';
 import { Avatar, Logo, Note, Ornament, Spin, Open } from './ui';
-import { Landing, Login, Register } from './pages/Landing';
+import { Forgot, Landing, Login, Register } from './pages/Landing';
 import { Dashboard, LibraryPage, MinePage } from './pages/Home';
 import { Editor, Studio } from './pages/Docs';
 import { Arena, GameEditor, Shared } from './pages/Games';
@@ -50,8 +50,8 @@ function Root() {
   useEffect(() => { reload() }, [reload]);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 4500); return () => clearTimeout(t) }, [msg]);
   useEffect(() => setOpen(false), [page, id, sub]);
-  const open2 = ['', 'login', 'register', 'play', 'arena', 'join', 'q', 'labs', 'lab', 'ubt', 'olymp'].includes(page);
-  useEffect(() => { if (user === null && !open2) go('login'); if (user && (page === 'login' || page === 'register')) go(next()) }, [user, page, open2]);
+  const open2 = ['', 'login', 'register', 'forgot', 'play', 'arena', 'join', 'q', 'labs', 'lab', 'ubt', 'olymp'].includes(page);
+  useEffect(() => { if (user === null && !open2) go('login'); if (user && (page === 'login' || page === 'register' || page === 'forgot')) go(next()) }, [user, page, open2]);
 
   let view;
   if (page === 'play') view = <Shared key={id} id={id} />;
@@ -61,7 +61,7 @@ function Root() {
   else if (user === undefined) view = <Spin />;
   else if (!page) view = <Landing />;
   else if (!user && ['labs', 'lab', 'ubt', 'olymp'].includes(page)) view = <Open>{page === 'labs' ? <LabsPage key={id} first={id} /> : page === 'lab' ? <LabPage key={id} id={id || ''} /> : page === 'ubt' ? <UbtPage /> : <OlympPage first={id} />}</Open>;
-  else if (!user) view = page === 'register' ? <Register invite={id} /> : <Login />;
+  else if (!user) view = page === 'register' ? <Register invite={id} /> : page === 'forgot' ? <Forgot /> : <Login />;
   else if (page === 'quest') view = <Suspense fallback={<Spin />}><Quest key={id} id={id} /></Suspense>;
   else if (page === 'live') view = <Host key={id} id={id} />;
   else {
