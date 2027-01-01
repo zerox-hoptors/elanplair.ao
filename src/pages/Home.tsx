@@ -1,3 +1,4 @@
+import { Rate } from './Rate';
 import { art, subjectArt } from '../art';
 import { ART3D, MODES } from '../games/list';
 import { useMemo, useState } from 'react';
@@ -10,7 +11,7 @@ import { Chips, More, Note, plain, Spin, Subjects } from '../ui';
 import { Finder } from './Tools2';
 
 export function Rows({ list, remove, author, play }: { list: Material[]; play?: (m: Material) => void; remove?: (m: Material) => void; author?: boolean }) {
-  return <ul className="rows">{list.map(m => <li key={m.id}><img className="thumb" src={subjectArt(m.subject)} alt="" loading="lazy" width="64" height="48" /><a href={link(m)}><b className={'tag ' + (m.kind === GAME ? 'g' : ['БЖБ', 'ТЖБ', 'Аралық бағалау'].includes(m.kind) ? 'a' : toolOf(m.kind) ? 'v' : '')}>{m.kind === GAME ? 'Ойын' : m.kind}</b><span className="t">{m.title}</span><small>{m.subject}, {m.grade}-сынып. {author && m.author ? m.author + ', ' : ''}{date(m.created)}{!author && m.published === 1 && '. Кітапханада'}{!author && m.published === 2 && '. Әкімшінің тексеруінде'}</small></a>{play && <button className="btn plain sm" onClick={() => play(m)}><Play size={16} />Ойнау</button>}{remove && <button className="icon" aria-label={`Өшіру: ${m.title}`} onClick={() => remove(m)}><Trash2 size={18} /></button>}</li>)}</ul>;
+  return <ul className="rows">{list.map(m => <li key={m.id}><img className="thumb" src={subjectArt(m.subject)} alt="" loading="lazy" width="64" height="48" /><a href={link(m)}><b className={'tag ' + (m.kind === GAME ? 'g' : ['БЖБ', 'ТЖБ', 'Аралық бағалау'].includes(m.kind) ? 'a' : toolOf(m.kind) ? 'v' : '')}>{m.kind === GAME ? 'Ойын' : m.kind}</b><span className="t">{m.title}</span><small>{m.subject}, {m.grade}-сынып. {author && m.author ? m.author + ', ' : ''}{date(m.created)}{!author && m.published === 1 && '. Кітапханада'}{!author && m.published === 2 && '. Әкімшінің тексеруінде'}{m.stars ? <span className="voices">{`★ ${m.stars} (${m.voices} баға)`}</span> : null}</small></a>{play && <button className="btn plain sm" onClick={() => play(m)}><Play size={16} />Ойнау</button>}{remove && <button className="icon" aria-label={`Өшіру: ${m.title}`} onClick={() => remove(m)}><Trash2 size={18} /></button>}</li>)}</ul>;
 }
 /** Eight patch cuts on a 40×40 square, drawn over the ground colour. */
 const CUTS = ['M0 0H40V40z', 'M20 0L40 20 20 40 0 20z', 'M0 0H40L20 20zM0 40H40L20 20z', 'M0 0H20V20zM40 0V20H20zM40 40H20V20zM0 40V20H20z', 'M0 20L20 0 40 20zM0 40L20 20 40 40z', 'M14 0H26V14H40V26H26V40H14V26H0V14H14z', 'M0 0H20V20H0zM20 20H40V40H20z', 'M0 0L20 8 40 0 32 20 40 40 20 32 0 40 8 20z'];
@@ -34,6 +35,7 @@ export function Dashboard() {
       {!status.ai && <Note>ЖИ әлі қосылмаған. Бос үлгіні өзіңіз толтыра аласыз, ал ЖИ үшін {user!.role === 'admin' ? 'серверге GEMINI_API_KEY не OPENAI_API_KEY енгізіңіз.' : 'әкімшіге хабарласыңыз.'}</Note>}
       <div className="head"><h2>Соңғы материалдар</h2>{list.length > 5 && <a className="btn plain" href="#/mine">Бәрін көру ({list.length})</a>}</div>
       {error ? <Note bad>{error}</Note> : !data ? <Spin /> : <div className="latest">{list.length ? <Rows list={list.slice(0, 5)} remove={m => drop(m, reload, toast)} /> : <p className="empty">Мұнда өзіңіз жасаған жоспарлар мен ойындар тұрады. Алғашқысын жоғарыдан бастаңыз.</p>}<MyQuilt list={list} /></div>}
+      <Rate kind="site" title="Elainplair-ai сізге ұнай ма?" once />
     </Finder></>;
 }
 /** Everything the teacher has made, by kind. */

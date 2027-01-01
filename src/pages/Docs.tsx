@@ -1,3 +1,4 @@
+import { Rate } from './Rate';
 import { useEffect, useRef, useState } from 'react';
 import { Copy, FileDown, ImagePlus, Loader2, Maximize2, Plus, Presentation, Printer, Share2, Sparkles, Trash2 } from 'lucide-react';
 import { assessmentError, blankAssessment, blankLesson, isAssessment, isLesson, LIMITS, maxPoints, renderAssessment, renderLesson } from '../../shared/docs.js';
@@ -107,6 +108,7 @@ export function Editor({ id }: { id: string }) {
         : b.t === 'lines' || b.t === 'box' || b.t === 'page' ? <Room b={b} />
         : <Text tag={b.t === 'p' ? 'p' : (['h1', 'h2', 'h3'] as const)[Math.min(3, b.level) - 1]} off={!mine} value={b.text} save={s => set(i, { ...b, text: s })} />}
       {mine && <span className="ops">{b.t === 'table' && b.rows[0].length > 2 && <button title="Жол қосу" aria-label="Кестеге жол қосу" onClick={() => set(i, { ...b, rows: [...b.rows, Array(b.rows[0].length).fill('')] })}><Plus size={15} /></button>}<button title="Өшіру" aria-label="Бұл бөлікті өшіру" onClick={() => { if (b.t !== 'table' || confirm('Кесте өшірілсін бе?')) set(i, null) }}><Trash2 size={15} /></button></span>}</div>)}</article></div>
+    <Rate kind="material" id={id} title="Материалды бағалаңыз" />
     {board && blocks.length > 0 && <Stage d={asShow(md(), doc.title)} from={0} close={() => setBoard(false)} />}
     {photo && <PhotoPick close={() => setPhoto(false)} pick={(pid, name) => { change({ blocks: [...blocks, { t: 'img', id: pid, text: name }] }); setPhoto(false); toast('Фото құжаттың соңына қосылды') }} />}{user!.role === 'admin' && !mine && <p className="sub">Бұл материалды әкімші ретінде көріп отырсыз.</p>}</div>;
 }

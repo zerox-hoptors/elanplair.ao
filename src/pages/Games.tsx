@@ -1,3 +1,4 @@
+import { Rate } from './Rate';
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import QRCode from 'qrcode';
 import { Copy, Download, DoorOpen, Loader2, Pencil, Play, Plus, Radio, Share2, Sparkles, Trash2 } from 'lucide-react';
@@ -132,6 +133,7 @@ export function GameEditor({ id }: { id: string }) {
     <button className="btn plain" onClick={() => put({ questions: [...f.questions, blankQ()] })}><Plus size={18} />Сұрақ қосу</button>
     <h2>Жұптар</h2><p className="sub">Сәйкестендіру, «Жұбын тап» және сөз ойындары осы жұптарды қолданады.</p><ul className="ps">{f.pairs.map((p, i) => <li key={i}><input aria-label="Ұғым" placeholder="Ұғым" maxLength={100} value={p[0]} onChange={e => put({ pairs: f.pairs.map((x, k) => k === i ? [e.target.value, x[1]] : x) })} /><input aria-label="Жұбы" placeholder="Анықтамасы не жұбы" maxLength={160} value={p[1]} onChange={e => put({ pairs: f.pairs.map((x, k) => k === i ? [x[0], e.target.value] : x) })} /><button className="icon" aria-label="Жұпты өшіру" onClick={() => put({ pairs: f.pairs.filter((_, k) => k !== i) })}><Trash2 size={18} /></button></li>)}</ul>
     <button className="btn plain" onClick={() => put({ pairs: [...f.pairs, ['', '']] })}><Plus size={18} />Жұп қосу</button>
+    {!fresh && <Rate kind="material" id={id} title="Материалды бағалаңыз" />}
     {pick && <Modal title="Ойынды таңдаңыз" close={() => setPick(false)}><Modes pick={m => { setPick(false); setMode(m) }} /></Modal>}{share && <Share url={share} close={() => setShare('')} />}</div>;
 }
 function Share({ url, close }: { url: string; close: () => void }) {

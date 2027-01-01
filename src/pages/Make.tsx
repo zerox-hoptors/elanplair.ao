@@ -1,3 +1,4 @@
+import { Rate } from './Rate';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import QRCode from 'qrcode';
 import { Box, Camera, Copy, Download, FileDown, Images, Loader2, Maximize, Maximize2, Minimize2, Mic, Pause, Pencil, Play, Presentation, Printer, RefreshCw, Share2, Sparkles, Video, X } from 'lucide-react';
@@ -100,6 +101,7 @@ function Result({ tool, id }: { tool: Tool; id: string }) {
   const again = mine && status.ai && !left ? (i: number) => paint(i) : undefined;
   return <div className="made2"><a className="back" href={'#/make/' + tool}>{info.h}: жаңасын жасау</a><h1>{d.title || m.title}</h1><p className="sub">{m.subject}, {m.grade}-сынып. ЖИ қателесуі мүмкін, сабаққа дейін тексеріп шығыңыз.</p>
     {tool === 'story' ? <StoryView d={d as Story} kit={kit} again={again} /> : tool === 'show' ? <ShowView d={d as Show} kit={kit} /> : tool === 'visual' ? <VisualView d={d as Visual} kit={kit} /> : tool === 'video' ? <VideoView d={d as Film} kit={kit} /> : tool === 'music' ? <SongView d={d as Song} kit={kit} /> : tool === 'model' ? <ModelView d={d as Model} kit={kit} url={`${location.origin}/#/play/${id}`} /> : <PageView d={d as Page} kit={kit} tool={tool} url={`${location.origin}/#/play/${id}`} change={async x => { show(x); await keep() }} />}
+    <Rate kind="material" id={id} title="Материалды бағалаңыз" />
     {edit && <Modal title="Мәтінін түзету" close={() => setEdit(null)}><div className="fields"><Fields v={edit} k="" set={x => setEdit(x as Data)} /></div><button className="btn" onClick={() => { show(edit); void keep(); setEdit(null) }}>Сақтау</button></Modal>}</div>;
 }
 const Pic = ({ photo, i, again }: { photo?: string; i: number; again?: (i: number) => void }) => <div className="shot">{photo ? <img src={src(photo)} alt="" /> : <span aria-hidden="true">{i + 1}</span>}{again && photo && <button className="icon" data-no title="Суретті қайта салу" aria-label="Суретті қайта салу" onClick={() => again(i)}><RefreshCw size={16} /></button>}</div>;

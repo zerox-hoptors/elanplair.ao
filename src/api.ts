@@ -3,7 +3,7 @@ import type { Tariff } from '../shared/price.js';
 import { createContext, useContext, useEffect, useState, useSyncExternalStore } from 'react';
 
 export type User = { id: string; email: string; name: string; role: 'admin' | 'teacher' | 'student'; school: string; subject: string; photo: string };
-export type Material = { id: string; title: string; grade: number; subject: string; kind: string; content: string; published: 0 | 1 | 2; created: number; author?: string; mine?: number };
+export type Material = { id: string; title: string; grade: number; subject: string; kind: string; content: string; published: 0 | 1 | 2; created: number; author?: string; mine?: number; stars?: number | null; voices?: number | null };
 export type Notice = { id: string; title: string; text: string; until: number };
 export type Status = { db: boolean; ai: boolean; admin: boolean; mail?: boolean; tariff?: Tariff; free?: number; notice?: Notice | null };
 

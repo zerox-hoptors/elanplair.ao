@@ -68,3 +68,9 @@ progress{width:100%;height:14px;accent-color:var(--madder);margin-top:14px}
 /* Forgotten password, legal links */
 .legal{display:flex;flex-wrap:wrap;gap:8px 20px}.agree{font-size:15px;color:var(--soft);margin:0}.code6{font:700 26px/1.2 var(--show);letter-spacing:.3em}.login form>p{margin:0}
 form>.wide{grid-column:1/-1;margin:0}.tgbox span+span{display:block;margin-top:4px}
+
+/* Stars from teachers: a tinted strip with a stitched edge, like the quilt on the front page */
+.rate{margin-top:28px;padding:20px 24px;border-radius:14px;background:var(--wash);outline:2px dashed #7fb9c1;outline-offset:-8px;display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px}.rate>div:first-child{flex:1 1 220px}.rate small{display:block;color:var(--soft)}.rate form{flex:1 1 100%;display:grid;gap:8px;justify-items:start}.rate label{display:grid;gap:6px;width:100%;font-weight:600}.rate textarea{width:100%;background:#fff}
+.stars{display:flex;flex-wrap:wrap;align-items:center}.stars button{border:0;background:none;padding:7px;min-width:44px;min-height:44px;cursor:pointer;color:var(--madder);border-radius:8px}.stars button:hover{background:var(--rose)}.stars button+span{flex-basis:100%;padding-left:7px;color:var(--soft)}.stars button+span:empty{display:none}.stars svg{display:block;stroke-width:1.6;color:var(--madder)}.stars .on svg,.stars svg.on{fill:var(--saffron)}
+.voices{white-space:nowrap;margin-left:8px;color:var(--ink);font-weight:650}
+.ratesum{width:100%;max-width:760px;border-collapse:collapse;margin-bottom:18px}.ratesum :is(th,td){padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}.ratesum thead{color:var(--soft);font-size:14px}

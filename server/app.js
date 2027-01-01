@@ -5,6 +5,7 @@ import { questPupil, questTeacher } from './quest.js';
 import { joinSubjects } from '../shared/subjects.js';
 import { payAdmin, payTeacher } from './pay.js';
 import { desk, letters, settings, visited } from './desk.js';
+import { rate } from './rate.js';
 import { journal } from './journal.js';
 import { cameFrom, invites } from './invite.js';
 import { backup } from './backup.js';
@@ -157,7 +158,7 @@ export async function api(req, env, db) {
   if (at('POST', 'ubt') && (req.headers.get('accept') || '').includes(LINES)) return flowing(async () => { const r = await more(); return json(r.body, r.status) });
   const extra = await more();
   if (extra) return json(extra.body, extra.status);
-  const paid = await payTeacher({ env, db, method, path, body, q, user, allow }) || await journal({ db, method, path, body, q, user }) || await invites({ db, method, path, body, user }) || await letters({ env, db, method, path, body, user, allow });
+  const paid = await payTeacher({ env, db, method, path, body, q, user, allow }) || await journal({ db, method, path, body, q, user }) || await invites({ db, method, path, body, user }) || await letters({ env, db, method, path, body, user, allow }) || await rate({ db, method, path, body, q, user, allow });
   if (paid) return json(paid.body, paid.status);
 
   // ---- account ----
@@ -215,7 +216,7 @@ export async function api(req, env, db) {
     if (at('DELETE', 'users')) {
       const id = cut(body.id, 60);
       if (id === user.id) return err('Өз аккаунтыңызды өшіруге болмайды.');
-      await db.batch([['DELETE FROM marks WHERE class IN (SELECT id FROM classes WHERE owner=?)', id], ['DELETE FROM invites WHERE by_user=?', id], ...['live_answers', 'live_players'].map(t => [`DELETE FROM ${t} WHERE game IN (SELECT id FROM live WHERE owner=?)`, id]), ...[['ubt_results', 'user_id'], ['classes', 'owner'], ['visits', 'user_id'], ['letters', 'user_id'], ['blocks', 'user_id'], ['invites', 'user_id'], ['invite_codes', 'user_id'], ['telegram', 'user_id'], ['orders', 'user_id'], ['resets', 'user_id'], ['access', 'user_id'], ['live', 'owner'], ['sessions', 'user_id'], ['profiles', 'user_id'], ['attachments', 'owner'], ['materials', 'owner'], ['users', 'id']].map(([t, c]) => [`DELETE FROM ${t} WHERE ${c}=?`, id])]);
+      await db.batch([["DELETE FROM ratings WHERE kind='material' AND ref IN (SELECT id FROM materials WHERE owner=?)", id], ['DELETE FROM marks WHERE class IN (SELECT id FROM classes WHERE owner=?)', id], ['DELETE FROM invites WHERE by_user=?', id], ...['live_answers', 'live_players'].map(t => [`DELETE FROM ${t} WHERE game IN (SELECT id FROM live WHERE owner=?)`, id]), ...[['ubt_results', 'user_id'], ['ratings', 'user_id'], ['classes', 'owner'], ['visits', 'user_id'], ['letters', 'user_id'], ['blocks', 'user_id'], ['invites', 'user_id'], ['invite_codes', 'user_id'], ['telegram', 'user_id'], ['orders', 'user_id'], ['resets', 'user_id'], ['access', 'user_id'], ['live', 'owner'], ['sessions', 'user_id'], ['profiles', 'user_id'], ['attachments', 'owner'], ['materials', 'owner'], ['users', 'id']].map(([t, c]) => [`DELETE FROM ${t} WHERE ${c}=?`, id])]);
       return json({ ok: true });
     }
     if (at('POST', 'users') || at('PATCH', 'users')) {
@@ -243,7 +244,7 @@ export async function api(req, env, db) {
   // ---- materials (published: 0 private, 2 waiting for the administrator, 1 in the library) ----
   if (at('GET', 'materials')) {
     const list = q('scope') === 'library'
-      ? await db.all('SELECT m.id,m.title,m.grade,m.subject,m.kind,m.created,m.published,u.name author,m.owner=? mine FROM materials m JOIN users u ON u.id=m.owner WHERE m.published=1 ORDER BY m.created DESC LIMIT 500', user.id)
+      ? await db.all("SELECT m.id,m.title,m.grade,m.subject,m.kind,m.created,m.published,u.name author,m.owner=? mine,r.stars,r.voices FROM materials m JOIN users u ON u.id=m.owner LEFT JOIN (SELECT ref,ROUND(AVG(stars),1) stars,COUNT(*) voices FROM ratings WHERE kind='material' GROUP BY ref HAVING COUNT(*)>=3) r ON r.ref=m.id WHERE m.published=1 ORDER BY m.created DESC LIMIT 500", user.id)
       : await db.all('SELECT id,title,grade,subject,kind,created,published,1 mine FROM materials WHERE owner=? ORDER BY created DESC LIMIT 500', user.id);
     return json({ materials: list });
   }
@@ -265,6 +266,7 @@ export async function api(req, env, db) {
   }
   if (at('DELETE', 'materials')) {
     const r = await db.run('DELETE FROM materials WHERE id=? AND (owner=? OR ?)', cut(body.id, 60), user.id, admin ? 1 : 0);
+    if (r.rowsAffected) await db.run("DELETE FROM ratings WHERE kind='material' AND ref=?", cut(body.id, 60));
     return r.rowsAffected ? json({ ok: true }) : err('Материал табылмады.', 404);
   }
 
