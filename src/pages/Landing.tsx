@@ -1,3 +1,4 @@
+import { SeasonHero, useSeason } from '../Season';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { call, go, next, SUBJECTS, useApp } from '../api';
 import { art, subjectArt } from '../art';
@@ -9,14 +10,14 @@ import { Cost, OPENS, Picker } from './Price';
 import { Field, Logo, Note, Ornament, SubjectsPick } from '../ui';
 
 function Hero() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { let stop = () => {}, on = true; import('../three/hero').then(m => { if (on && ref.current) try { stop = m.heroScene(ref.current) } catch { /* the painted sky stays */ } }); return () => { on = false; stop() } }, []);
+  const ref = useRef<HTMLCanvasElement>(null), season = useSeason();
+  useEffect(() => { let stop = () => {}, on = true; import('../three/hero').then(m => { if (on && ref.current) try { stop = m.heroScene(ref.current, season) } catch { /* the painted sky stays */ } }); return () => { on = false; stop() } }, [season]);
   return <canvas ref={ref} aria-hidden="true" />;
 }
 export function Landing() {
   const { user } = useApp();
   return <div className="landing">
-    <header className="hero"><Hero /><div className="topbar"><Logo /><nav aria-label="Бөлімдер"><a href="#docs" onClick={jump}>Құжаттар</a><a href="#play" onClick={jump}>Ойындар</a><a href="#/labs">Зертхана</a><a href="#/ubt">ҰБТ</a><a href="#price" onClick={jump}>Бағасы</a>{!user && <a href="#/register">Тіркелу</a>}</nav><a className="btn glass jointop" href="#/join">Кодпен кіру</a><a className="btn gold" href={user ? '#/app' : '#/login'}>{user ? 'Кабинет' : 'Кіру'}</a></div>
+    <header className="hero"><Hero /><SeasonHero /><div className="topbar"><Logo /><nav aria-label="Бөлімдер"><a href="#docs" onClick={jump}>Құжаттар</a><a href="#play" onClick={jump}>Ойындар</a><a href="#/labs">Зертхана</a><a href="#/ubt">ҰБТ</a><a href="#price" onClick={jump}>Бағасы</a>{!user && <a href="#/register">Тіркелу</a>}</nav><a className="btn glass jointop" href="#/join">Кодпен кіру</a><a className="btn gold" href={user ? '#/app' : '#/login'}>{user ? 'Кабинет' : 'Кіру'}</a></div>
       <div className="lead"><h1>Ұстаздың жұмыс үстелі</h1><p>ҚМЖ, БЖБ және ТЖБ бұйрық талабымен дайындалады, ал қайталау сабағы 3D ат жарысына айналады. 16 пән, <span style={{ whiteSpace: 'nowrap' }}>1–11-сынып.</span></p><div className="row"><a className="btn gold" href={user ? '#/app' : '#/register'}>{user ? 'Кабинетке өту' : 'Тегін тіркелу'}</a><a className="btn glass" href="#/labs">3D зертхана</a><a className="btn glass" href="#/arena">Ойынды қазір көру</a><a className="btn glass joinlead" href="#/join">Жарысқа кодпен кіру</a></div></div></header>
     <section id="docs" className="band docs"><div><h2>Құжаттың қалпы дайын, мазмұнын ЖИ ұсынады</h2><p>Пән, сынып, тақырып пен оқу мақсатын жазасыз. Кесте, уақыт, балл мен бағалау шкаласын сайт өзі есептейді, сондықтан қосындысы әрқашан дұрыс шығады.</p>
       <dl><div><dt>ҚМЖ</dt><dd>2020 жылғы 6 сәуірдегі №130 бұйрық нысаны: паспорт бөлігі және бес бағанды сабақ барысы.</dd></div><div><dt>БЖБ, ТЖБ</dt><dd>№125 бұйрық: критерий, дескриптор, балл қою кестесі, жауап кілті. БЖБ 7–20 балл, ТЖБ 20–30 балл.</dd></div><div><dt>Аралық бағалау</dt><dd>2026 жылғы 1 қыркүйектен 2–4-сыныптарда БЖБ мен ТЖБ орнына өтеді, оған бөлек үлгі бар.</dd></div></dl></div>

@@ -1,8 +1,24 @@
 import { createHorse } from './animals';
 import { createStage, yurt } from './stage';
+import * as THREE from 'three';
+import type { Season } from '../../shared/season.js';
 
-export function heroScene(canvas: HTMLCanvasElement) {
+/** What the season does to the steppe: the colour of the land, of the grass blades, and how much of the grass stands. */
+const LOOK: Record<Season, [land: string, blades: number, left: number, light: number]> = {
+  winter: ['mix(vec3(.80, .86, .93) * (.9 + .16 * wide) * (.94 + .12 * dot(land, vec3(1.))), land, smoothstep(.66, .86, wide) * .55)', 0xd9cfae, .12, 0xf2f4ff],
+  spring: ['land * vec3(.86, 1.16, .8)', 0xc4f0a8, 1, 0xfff0d8],
+  summer: ['land * vec3(1.42, 1.16, .6)', 0xffdf8a, 1, 0xffe3b0],
+  autumn: ['land * vec3(1.6, .98, .45)', 0xffb35e, 1, 0xffd4a0],
+};
+
+export function heroScene(canvas: HTMLCanvasElement, season: Season | '' = '') {
   const s = createStage(canvas, { fov: 34 });
+  if (season) {
+    const [land, blades, left, light] = LOOK[season], m = s.ground.material as THREE.MeshStandardMaterial, usual = m.onBeforeCompile;
+    m.onBeforeCompile = (p, r) => { usual.call(m, p, r); p.fragmentShader = p.fragmentShader.replace('diffuseColor.rgb = land', `land = ${land}; diffuseColor.rgb = land`) }; m.customProgramCacheKey = () => 'meadow-' + season;
+    for (const o of s.scene.children) { if (o instanceof THREE.InstancedMesh) (o.material as THREE.MeshStandardMaterial).color.set(blades); if (o instanceof THREE.DirectionalLight) o.color.set(light) }
+    if (left < 1) s.clearGrass((x, z) => { const h = Math.sin(x * 12.9 + z * 78.2) * 43758.5; return h - Math.floor(h) > left });
+  }
   const looks = [[0x8a4522, 0x1f1210, 0x1d6fa5, 0, 1.2], [0xe9dcc6, 0xb99f80, 0xb3202c, -4.6, -2.6], [0x3a221a, 0x140c0a, 0x1f7a5a, 3.9, -4.4], [0xb5743a, 0xf0dcb4, 0x5b3a8c, -9.4, -.2]];
   const horses = looks.map(([coat, mane, chapan, x, z], i) => { const h = createHorse({ coat, mane, chapan }); h.root.position.set(x, 0, z); s.scene.add(h.root); return { h, x, i } });
   const camp = [[-14, -26, .95], [-6, -34, 1.05], [19, -30, 1]].map(([x, z, k]) => { const y = yurt(k); y.position.set(x, 0, z); y.rotation.y = .4; s.scene.add(y); return { y, x } });

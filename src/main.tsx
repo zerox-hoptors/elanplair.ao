@@ -27,6 +27,7 @@ import { PricePage } from './pages/Price';
 import { JournalPage } from './pages/Journal';
 import { LettersPage } from './pages/Desk';
 import { setTariff } from './pages/Price';
+import { keepSeason, keptSeason, Season } from './Season';
 import { NoticeBar } from './ui';
 import { LabPage, LabsPage } from './pages/Lab';
 import { OlympPage, UbtPage } from './pages/Ubt';
@@ -40,11 +41,11 @@ const NAV = [['', [['app', 'Басты бет', Home], ['labs', '3D зертха
 const DOCK = [['app', 'Басты', Home], ['labs', 'Зертхана', FlaskConical], ['ai', 'Құралдар', Sparkles], ['games', 'Ойындар', Gamepad2], ['mine', 'Менікі', FolderOpen]] as const;
 
 function Root() {
-  const [page, id, sub] = useRoute(), [user, setUser] = useState<User | null | undefined>(undefined), [status, setStatus] = useState<Status>({ db: true, ai: false, admin: true }), [msg, setMsg] = useState<{ s: string; bad?: boolean; n: number } | null>(null), [open, setOpen] = useState(false);
+  const [page, id, sub] = useRoute(), [user, setUser] = useState<User | null | undefined>(undefined), [status, setStatus] = useState<Status>(() => ({ db: true, ai: false, admin: true, season: keptSeason() })), [msg, setMsg] = useState<{ s: string; bad?: boolean; n: number } | null>(null), [open, setOpen] = useState(false);
   const reload = useCallback(async () => {
     const [m, s] = await Promise.allSettled([call<{ user: User | null }>('GET', 'me'), call<Status>('GET', 'status')]);
     setUser(m.status === 'fulfilled' ? m.value.user : null);
-    if (s.status === 'fulfilled') { setTariff(s.value.tariff); setStatus(s.value) }
+    if (s.status === 'fulfilled') { setTariff(s.value.tariff); setStatus(s.value); keepSeason(s.value) }
   }, []);
   const toast = useCallback((s: string, bad?: boolean) => setMsg({ s, bad, n: Date.now() }), []);
   useEffect(() => { reload() }, [reload]);
@@ -74,6 +75,6 @@ function Root() {
       <main className="work">{status.notice && <NoticeBar n={status.notice} />}<Suspense fallback={<Spin />}>{body}</Suspense></main>
       <nav className="dock" aria-label="Жылдам мәзір">{DOCK.map(([p, name, I]) => <a key={p} href={'#/' + p} aria-current={!open && here.split('/')[0] === p ? 'page' : undefined}><I size={22} />{name}</a>)}<button aria-expanded={open} onClick={() => setOpen(!open)}>{open ? <X size={22} /> : <Menu size={22} />}Мәзір</button></nav></div>;
   }
-  return <App.Provider value={{ user: user ?? null, status, reload, toast }}>{!status.db && <Note bad>Дерекқор қосылмаған. Серверге TURSO_DATABASE_URL мен TURSO_AUTH_TOKEN енгізу керек; оған дейін аккаунтқа кіру мен тіркелу жұмыс істемейді.</Note>}{view}{msg && <div key={msg.n} className={'toast' + (msg.bad ? ' bad' : '')} role={msg.bad ? 'alert' : 'status'}>{msg.s}</div>}</App.Provider>;
+  return <App.Provider value={{ user: user ?? null, status, reload, toast }}>{!status.db && <Note bad>Дерекқор қосылмаған. Серверге TURSO_DATABASE_URL мен TURSO_AUTH_TOKEN енгізу керек; оған дейін аккаунтқа кіру мен тіркелу жұмыс істемейді.</Note>}{view}{msg && <div key={msg.n} className={'toast' + (msg.bad ? ' bad' : '')} role={msg.bad ? 'alert' : 'status'}>{msg.s}</div>}<Season page={page} /></App.Provider>;
 }
 createRoot(document.getElementById('root')!).render(<StrictMode><Root /></StrictMode>);
