@@ -59,11 +59,11 @@ export function normalizeLesson(raw) {
   need(aims.length >= 2, 'aims кемінде 2 болсын'); need(hook.q && hook.a, 'hook толық емес'); need(terms.length >= 2, 'terms кемінде 3 болсын');
   need(heads.length >= 2 && new Set(heads).size === heads.length && rows.length >= 2, 'table: heads 3 атау, әр жолда белгі мен әр топтың жауабы болсын');
   need(tasks.every(x => x.q && x.a), 'tasks: a, b, c тапсырмасы мен жауабы толық болсын'); need(quiz.length >= 3, 'quiz 3 сұрақ болсын'); need(life.q && life.a, 'life толық емес'); need(home.every(Boolean), 'home: a, b, c толық болсын');
-  return { section: str(raw.section, 300), aims, value: VALUES.includes(raw.value) ? raw.value : 'make', hook, terms, book: str(raw.book), example: pair(raw.example), study: bare(str(raw.study, 400)), heads, rows, tasks, quiz, life, ask: str(raw.ask, 300).replace(/^[«"“]+|[»"”]+$/g, ''), home, resources: list(raw.resources).map(x => str(x, 120)).filter(Boolean).slice(0, 4) };
+  return { section: str(raw.section, 300), aims, value: VALUES.includes(raw.value) ? raw.value : 'make', hook, terms, book: str(raw.book), example: pair(raw.example), study: bare(str(raw.study, 400)), heads, rows, tasks, quiz, life, scenes: heads.map((_, i) => str(list(raw.picture)[i], 300) || rows.map(x => `${x[0]}: ${x[i + 1]}`).join(', ')), ask: str(raw.ask, 300).replace(/^[«"“]+|[»"”]+$/g, ''), home, resources: list(raw.resources).map(x => str(x, 120)).filter(Boolean).slice(0, 4) };
 }
 const LINE = '…';
 /** An empty form, for a teacher who writes everything alone or when there is no AI. */
-export const blankLesson = () => { const two = { question: LINE, text: LINE, answer: LINE }; return normalizeLesson({ aims: [LINE, LINE, LINE], hook: two, terms: Array(3).fill([LINE, LINE]), book: LINE, example: two, study: LINE, table: { heads: ['1', '2', '3'], rows: Array(3).fill(Array(4).fill(LINE)) }, tasks: { a: { ...two, criterion: LINE }, b: { ...two, criterion: LINE }, c: { ...two, criterion: LINE } }, quiz: Array(3).fill(two), life: two, ask: LINE, home: { a: LINE, b: LINE, c: LINE }, resources: [] }) };
+export const blankLesson = () => { const two = { question: LINE, text: LINE, answer: LINE }; return { blank: true, ...normalizeLesson({ aims: [LINE, LINE, LINE], hook: two, terms: Array(3).fill([LINE, LINE]), book: LINE, example: two, study: LINE, table: { heads: ['1', '2', '3'], rows: Array(3).fill(Array(4).fill(LINE)) }, tasks: { a: { ...two, criterion: LINE }, b: { ...two, criterion: LINE }, c: { ...two, criterion: LINE } }, quiz: Array(3).fill(two), life: two, ask: LINE, home: { a: LINE, b: LINE, c: LINE }, resources: [] }) } };
 
 const r = (t, o) => ({ t, ...o }), B = t => r(t, { b: 1 }), N = t => r(t, { i: 1, c: 'grey' }), G = t => r(t, { b: 1, c: 'green' }), p = (runs, o) => ({ k: 'p', runs: [runs].flat(Infinity).map(x => typeof x === 'string' ? r(x) : x).filter(x => x && x.t), ...o }), cell = (...blocks) => blocks.filter(Boolean).map(x => x.k ? x : p(x));
 const table = (kind, widths, rows) => ({ k: 'table', kind, widths, rows }), mid = x => p(x, { center: 1 }), head = a => a.map(t => cell(mid(B(t))));
@@ -84,7 +84,7 @@ export function planOfLesson(d, o) {
     h2(t.course), table('course', [1720, 5230, 1560, 1440, 1390], [
       head(t.cols),
       [stage(0), cell([B(t.start), r(t.split(n)), r(d.heads.map(x => quote[0] + x + quote[1]).join(', ') + '. '), N(t.form)], [B(t.hook), N(d.hook.q + ' '), G(d.hook.a)]), cell(...t.does[0]), cell([B(t.thumb[0]), r(t.thumb[1])]), cell(...(d.resources.length ? d.resources : [t.textbook.replace(/: $/, '')]))],
-      [stage(1), cell(B(t.theory), ...d.terms.map(x => [r('– '), B(x[0]), r(' – '), r(x[1])]), d.book && [B(t.book), r(d.book)], d.example.q && [B(t.show), r(d.example.q + ' '), G(d.example.a)]), cell(...t.does[1]), cell([r(t.oral[0] + ' – '), B(M.say + t.oral[1])]), cell([r(t.textbook), r(quote[0] + o.topic + quote[1])])],
+      [stage(1), cell(B(t.theory), ...d.terms.map(x => [r('– '), B(x[0]), r(' – '), r(x[1])]), !d.blank && { k: 'art', id: '', topic: o.topic, lang: o.lang || 'kk', heads: d.heads, scenes: d.scenes }, d.book && [B(t.book), r(d.book)], d.example.q && [B(t.show), r(d.example.q + ' '), G(d.example.a)]), cell(...t.does[1]), cell([r(t.oral[0] + ' – '), B(M.say + t.oral[1])]), cell([r(t.textbook), r(quote[0] + o.topic + quote[1])])],
       [stage(2), cell([B(t.first(part)), r(t.study), N(d.study ? d.study + '. ' : ''), N(t.levels[3])], [B(t.second(part)), r(t.mix)],
         table('inner', small, [head(['', ...d.heads]), ...d.rows.map(x => x.map(y => cell(mid(y))))]),
         ...d.tasks.map((x, i) => [B(i ? 'ABC'[i] + '. ' : t.own), r(x.q + ' '), N(t.levels[i] + ' '), G(x.a)])),
@@ -113,6 +113,7 @@ export function cleanPlan(blocks, deep = 0) {
     if (b?.k === 'page') return [{ k: 'page' }];
     if (b?.k === 'rule') return [{ k: 'rule', n: Math.max(1, Math.min(20, Math.round(Number(b.n)) || 1)) }];
     if (b?.k === 'img' && /^[\w-]{1,80}$/.test(b.id)) return [{ k: 'img', id: b.id }];
+    if (b?.k === 'art') { const scenes = list(b.scenes).slice(0, 4).map(x => str(x, 300)); return [{ k: 'art', id: /^[\w-]{1,80}$/.test(b.id) ? b.id : '', topic: str(b.topic, 500), lang: str(b.lang, 2), heads: list(b.heads).slice(0, 4).map(x => str(x, 60)), scenes }] }
     if (b?.k !== 'table' || deep > 2 || !KINDS.includes(b.kind)) return [];
     const widths = list(b.widths).map(w => Math.round(Number(w))).filter(w => w > 0).slice(0, 8), rows = list(b.rows).slice(0, 100).map(row => { let left = widths.length; return list(row).flatMap(c => { const span = Math.min(left, Array.isArray(c) ? 1 : Math.max(1, Math.round(Number(c?.span)) || 1)); if (!span) return []; left -= span; const inner = cleanPlan(Array.isArray(c) ? c : c?.blocks, deep + 1); return [span > 1 ? { span, blocks: inner } : inner] }) }).filter(x => x.length);
     return widths.length && rows.length ? [{ k: 'table', kind: b.kind, widths, rows }] : [];
@@ -128,12 +129,16 @@ export function planHtml(blocks, { photo = id => id, edit = false } = {}) {
   const one = (b, deep) => {
     if (b.k === 'p') { const t = b.h ? 'h' + (b.h + 1) : 'p', cls = [b.center && 'mid', b.right && 'end', b.key && 'key'].filter(Boolean).join(' '); return `<${t}${cls ? ` class="${cls}"` : ''}>${b.runs.map(run).join('') || '<br>'}</${t}>` }
     if (b.k === 'page') return '<hr class="pagecut">'; if (b.k === 'rule') return '<div class="t-rule" contenteditable="false"></div>'.repeat(b.n); if (b.k === 'img') return `<img class="t-img" data-id="${b.id}" src="${esc(photo(b.id))}" alt="">`;
+    // What is to be drawn goes along with the picture, so that it can be drawn again.
+    if (b.k === 'art') return `<div class="t-art" contenteditable="false" data-art="${esc(JSON.stringify(b))}">${b.id ? `<img src="${esc(photo(b.id))}" alt="${esc(b.heads.join(', '))}">` : ''}</div>`;
     const sum = b.widths.reduce((a, c) => a + c, 0); return `<table class="t-${b.kind}" data-w="${b.widths.join()}"><colgroup>${b.widths.map(w => `<col style="width:${(w * 100 / sum).toFixed(1)}%">`).join('')}</colgroup><tbody>${b.rows.map(row => `<tr>${row.map(c => `<td${c.span ? ` colspan="${c.span}"` : ''}${deep ? '' : pen}>${(c.blocks || c).map(x => one(x, 1)).join('')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   };
   let out = '', free = ''; const close = () => { if (free) out += `<div class="free"${pen}>${free}</div>`; free = '' };
   for (const b of blocks) if (b.k === 'table') { close(); out += one(b) } else free += one(b);
   close(); return out;
 }
+/** The picture of the lesson inside its plan: the block itself, so that an `id` can be put into it. */
+export function artOf(blocks) { for (const b of blocks) if (b.k === 'art') return b; else if (b.k === 'table') for (const row of b.rows) for (const c of row) { const x = artOf(c.blocks || c); if (x) return x } return null }
 /** Plain words of a plan, for the AI that makes questions from it. */
 export function planText(blocks) {
   const flat = b => b.k === 'p' ? b.runs.map(x => x.t).join('').trim() : b.k === 'table' ? b.rows.map(row => row.map(c => (c.blocks || c).map(flat).filter(Boolean).join(' ')).filter(Boolean).join(' | ')).join('\n') : '';

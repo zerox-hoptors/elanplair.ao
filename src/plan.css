@@ -8,5 +8,5 @@
 .plan .t-course{font-size:10.5pt}.plan .t-course td:nth-child(2){font-size:12pt}
 .plan .t-course .t-inner{margin:4pt 0 8pt}.plan .t-course .t-inner td{font-size:10pt;padding:2pt 4pt}
 .plan .t-info tr,.plan .t-sheet tr,.plan .t-inner tr{break-inside:avoid}.plan .t-sheet td{height:30pt}.plan .t-sheet tr:first-child td{height:auto}.plan .t-marks{break-inside:avoid}
-.plan .t-rule{height:22pt;border-bottom:1px solid #444}.plan .t-img{display:block;max-width:70%;max-height:90mm;margin:8pt auto}.plan hr{border:0;border-top:1px dashed #999;margin:24px 0}
+.plan .t-rule{height:22pt;border-bottom:1px solid #444}.plan .t-img{display:block;max-width:70%;max-height:90mm;margin:8pt auto}.plan .t-art{margin:5pt 0;text-align:center}.plan .t-art:empty{display:none}.plan .t-art img{max-width:100%;max-height:75mm}.plan hr{border:0;border-top:1px dashed #999;margin:24px 0}
 .paper.planpaper{max-width:860px;min-width:700px;padding:clamp(14px,2.4vw,32px)}.plan [contenteditable=true]{outline:0;border-radius:2px}.plan [contenteditable=true]:focus{box-shadow:0 0 0 2px #2b6cb0}

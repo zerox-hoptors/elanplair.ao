@@ -1,5 +1,6 @@
 // A ҚМЖ on the screen, on paper and in Word. The form itself is in shared/lesson.js.
-import { cleanPlan, planHtml, type Block, type Run } from '../shared/lesson.js';
+import { artOf, cleanPlan, packPlan, planHtml, planIn, type Block, type Run } from '../shared/lesson.js';
+import { call, SUBJECTS } from './api';
 import { fileName, loadPhoto, photoUrl } from './export';
 import css from './plan.css?raw';
 import './plan.css';
@@ -24,6 +25,7 @@ export function readPlan(root: HTMLElement): Block[] {
       close(); const e = n as HTMLElement, last = out.at(-1);
       if (e.nodeName === 'HR') out.push({ k: 'page' });
       else if (e.nodeName === 'IMG') { if (e.dataset.id) out.push({ k: 'img', id: e.dataset.id }) }
+      else if (e.dataset.art) { try { out.push(JSON.parse(e.dataset.art)) } catch { /* not ours */ } }
       else if (e.classList.contains('t-rule')) { if (last?.k === 'rule') last.n++; else out.push({ k: 'rule', n: 1 }) }
       else if (e instanceof HTMLTableElement) out.push({ k: 'table', kind: e.className.replace('t-', '') as 'info', widths: (e.dataset.w || '').split(',').map(Number), rows: [...e.rows].map(row => [...row.cells].map(c => c.colSpan > 1 ? { span: c.colSpan, blocks: inside(c) } : inside(c))) });
       else if ([...e.children].some(x => PARTS.test(x.nodeName))) out.push(...inside(e)); else out.push(para([...e.childNodes], e));
@@ -31,6 +33,21 @@ export function readPlan(root: HTMLElement): Block[] {
     close(); return out;
   };
   return cleanPlan(inside(root));
+}
+
+/** Draws the picture of the lesson for the whole topic and puts it into the plan. The AI draws the parts of the topic; when it cannot, our own drawing of the topic is taken, if there is one. A plan without a picture is still a plan. */
+export async function paintPlan(content: string, subject: string, grade: number, again = false) {
+  const plan = planIn(content), art = plan && artOf(plan); if (!art || (art.id && !again)) return content;
+  let svg = '';
+  try { svg = (await call<{ image: string }>('POST', 'image', { topic: art.topic, subject, grade, heads: art.heads, scenes: art.scenes, piece: true })).image } catch (e) { console.warn('Picture failed', (e as Error).message); if (again) throw e }
+  if (!svg && art.lang === 'kk') { const x = (await import('../shared/scene/index.js')).drawing(SUBJECTS.indexOf(subject), [art.topic, ...art.heads]); if (x) svg = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="560" height="560" viewBox="0 0 560 560" font-family="Arial, sans-serif">${x}</svg>`) }
+  if (!svg) return content;
+  try {
+    const img = new Image(), c = document.createElement('canvas'), x = c.getContext('2d')!; img.src = svg; await img.decode();
+    c.width = img.naturalWidth; c.height = img.naturalHeight; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+    art.id = (await call<{ id: string }>('POST', 'photos', { data: c.toDataURL('image/jpeg', .88), name: 'ҚМЖ суреті. ' + art.topic.slice(0, 150) })).id;
+  } catch (e) { console.warn('Picture not kept', (e as Error).message); if (again) throw e }
+  return packPlan(plan);
 }
 
 /** Opens the print window at once, so the browser does not take it for an advertisement. */
@@ -46,13 +63,13 @@ const COLOR = { blue: '1E3A8A', green: '15803D', grey: '374151' };
 export async function planDocx(plan: Block[], title: string) {
   const d = await import('docx'), font = 'Times New Roman', line = { style: d.BorderStyle.SINGLE, size: 4, color: '000000' }, borders = { top: line, bottom: line, left: line, right: line }, A = d.AlignmentType;
   type Child = InstanceType<typeof d.Paragraph> | InstanceType<typeof d.Table>;
-  const ids = new Set<string>(), seek = (x: Block[]) => { for (const b of x) if (b.k === 'img') ids.add(b.id); else if (b.k === 'table') for (const row of b.rows) for (const c of row) seek('blocks' in c ? c.blocks : c) }; seek(plan);
+  const ids = new Set<string>(), seek = (x: Block[]) => { for (const b of x) if (b.k === 'img' || b.k === 'art') { if (b.id) ids.add(b.id) } else if (b.k === 'table') for (const row of b.rows) for (const c of row) seek('blocks' in c ? c.blocks : c) }; seek(plan);
   const pics = new Map(await Promise.all([...ids].map(async id => [id, await loadPhoto(id).catch(() => null)] as const)));
   const run = (r: Run, size: number) => r.t.split('\n').map((text, i) => new d.TextRun({ text, break: i ? 1 : undefined, font, bold: Boolean(r.b), italics: Boolean(r.i), color: r.c ? COLOR[r.c] : undefined, size: r.big ? Math.max(size, 24) + (size < 24 ? 0 : 3) : size }));
   const turn = (blocks: Block[], size: number, inside = false, keep = false): Child[] => blocks.flatMap((b, at): Child[] => {
     if (b.k === 'page') return [];
     if (b.k === 'p') return [new d.Paragraph({ heading: b.h === 1 ? d.HeadingLevel.HEADING_1 : b.h ? d.HeadingLevel.HEADING_2 : undefined, pageBreakBefore: blocks[at - 1]?.k === 'page', keepNext: Boolean(b.h) || keep, alignment: b.center ? A.CENTER : b.right ? A.RIGHT : undefined, indent: b.key ? { left: 100 } : undefined, spacing: { before: b.h ? 140 : !inside && blocks[at - 1]?.k === 'table' ? 120 : 0, after: b.h ? 100 : inside ? 50 : 60 }, children: b.runs.flatMap(r => run(r, size)) })];
-    if (b.k === 'img') { const x = pics.get(b.id); if (!x) return []; const k = Math.min((inside ? 200 : 420) / x.w, 320 / x.h, 1); return [new d.Paragraph({ alignment: A.CENTER, pageBreakBefore: blocks[at - 1]?.k === 'page', spacing: { before: 60, after: 80 }, children: [new d.ImageRun({ type: 'jpg', data: x.data, transformation: { width: Math.round(x.w * k), height: Math.round(x.h * k) } })] })] }
+    if (b.k === 'img' || b.k === 'art') { const x = pics.get(b.id); if (!x) return []; const k = Math.min((inside ? 330 : 420) / x.w, 320 / x.h, 1); return [new d.Paragraph({ alignment: A.CENTER, pageBreakBefore: blocks[at - 1]?.k === 'page', spacing: { before: 60, after: 80 }, children: [new d.ImageRun({ type: 'jpg', data: x.data, transformation: { width: Math.round(x.w * k), height: Math.round(x.h * k) } })] })] }
     if (b.k === 'rule') return Array.from({ length: b.n }, () => new d.Paragraph({ border: { bottom: { style: d.BorderStyle.SINGLE, size: 4, color: '555555', space: 1 }, between: { style: d.BorderStyle.SINGLE, size: 4, color: '555555', space: 1 } }, spacing: { before: 0, after: 0, line: 440, lineRule: d.LineRuleType.EXACT }, children: [new d.TextRun({ text: ' ', font, size: 20 })] }));
     return [new d.Table({
       width: { size: b.widths.reduce((a, c) => a + c), type: d.WidthType.DXA }, columnWidths: b.widths, layout: d.TableLayoutType.FIXED, rows: b.rows.map((row, y) => {

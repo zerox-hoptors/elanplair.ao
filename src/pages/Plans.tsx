@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Check, Download, Loader2, Sparkles, X } from 'lucide-react';
 import { call, go, SUBJECTS, ownSubjects, useApp } from '../api';
+import { isLesson } from '../../shared/docs.js';
 import { docxBlob, save } from '../export';
+import { paintPlan } from '../plan';
 import { link, TOOLS } from '../media/kinds';
 import { steady } from '../media/steady';
 import { Field, Grades, Left, Note, Subjects, Writing } from '../ui';
@@ -54,7 +56,7 @@ function useJobs() {
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, []);
   const run = async (list: Job[], subject: string, grade: number) => {
     const all = list.map(j => j.state === 'ok' ? j : { ...j, state: 'wait' as Job['state'], error: '' }), mark = (i: number, x: Partial<Job>) => { all[i] = { ...all[i], ...x }; if (alive.current) setJobs([...all]) }; setBusy(true); setJobs([...all]);
-    let next = 0; const work = async () => { for (let i = next++; i < all.length && alive.current; i = next++) if (all[i].state !== 'ok') { mark(i, { state: 'run' }); try { const m = await steady(all[i].make, setWait, () => alive.current), r = await call<{ id: string }>('POST', 'materials', { ...m, title: m.title.slice(0, 200), subject, grade }); mark(i, { state: 'ok', id: r.id, content: m.content, kind: m.kind }) } catch (e) { mark(i, { state: 'bad', error: (e as Error).message }) } } };
+    let next = 0; const work = async () => { for (let i = next++; i < all.length && alive.current; i = next++) if (all[i].state !== 'ok') { mark(i, { state: 'run' }); try { const m = await steady(all[i].make, setWait, () => alive.current), r = await call<{ id: string }>('POST', 'materials', { ...m, title: m.title.slice(0, 520), subject, grade }); mark(i, { state: 'ok', id: r.id, content: m.content, kind: m.kind }) } catch (e) { mark(i, { state: 'bad', error: (e as Error).message }) } } };
     await Promise.all([work(), work(), work()]);
     if (alive.current) { setBusy(false); setWait('') }
   };
@@ -66,7 +68,7 @@ function Progress({ j, zip, again }: { j: ReturnType<typeof useJobs>; zip?: stri
   return !j.jobs.length ? null : <section className="jobs"><h2>{ok.length} / {j.jobs.length} дайын</h2>{j.wait && <Note>{j.wait}</Note>}<ol>{j.jobs.map((x, i) => <li key={i} className={x.state}>{x.state === 'run' ? <Loader2 className="turn" size={20} /> : x.state === 'ok' ? <Check size={20} /> : x.state === 'bad' ? <X size={20} /> : <i />}<span>{x.id ? <a href={link({ id: x.id, kind: x.kind })}>{x.name}</a> : x.name}{x.error && <small>{x.error}</small>}</span></li>)}</ol>{!j.busy && <div className="row">{docs.length > 0 && <button className="btn" onClick={all}><Download size={18} />Word құжаттарын бірге жүктеу</button>}{j.jobs.some(x => x.state !== 'ok') && <button className="btn plain" onClick={again}>Қалғанын қайталау</button>}</div>}{j.busy && <p className="sub">Дайын болғаны өзі сақталады. Бітпейінше осы бетті ашық қалдырыңыз.</p>}</section>;
 }
 const Common = ({ f, put }: { f: ReturnType<typeof useBase>[0]; put: (x: Partial<ReturnType<typeof useBase>[0]>) => void }) => <><Field label="Пән"><Subjects value={f.subject} set={subject => put({ subject })} /></Field><Field label="Сынып"><Grades value={f.grade} set={grade => put({ grade })} /></Field><Field label="Тілі"><select value={f.language} onChange={e => put({ language: e.target.value })}><option value="kk">Қазақша</option><option value="ru">Орысша</option><option value="en">Ағылшынша</option></select></Field><Field label="Сабақ ұзақтығы"><select value={f.minutes} onChange={e => put({ minutes: +e.target.value })}>{[45, 40, 35].map(x => <option key={x} value={x}>{x} минут</option>)}</select></Field></>;
-const doc = (kind: string, topic: string, o: object) => async () => { const r = await call<{ content: string }>('POST', 'generate', { ...o, kind, topic }); return { content: r.content, title: `${kind}. ${topic}`, kind } };
+const doc = (kind: string, topic: string, o: object) => async () => { const r = await call<{ content: string }>('POST', 'generate', { ...o, kind, topic }); return { content: isLesson(kind) ? await paintPlan(r.content, (o as { subject: string }).subject, (o as { grade: number }).grade) : r.content, title: `${kind}. ${topic}`, kind } };
 
 export function Pack() {
   const { status, toast } = useApp(), [f, setF] = useBase(), [section, setSection] = useState(''), [topics, setTopics] = useState(''), [objective, setObjective] = useState(''), [count, setCount] = useState(6), [busy, setBusy] = useState(false), j = useJobs(), put = (x: Partial<typeof f>) => setF(o => ({ ...o, ...x })), list = [...new Set(topics.split('\n').map(x => x.replace(/^\s*\d+[.)]\s*/, '').trim()).filter(Boolean))].slice(0, 15);

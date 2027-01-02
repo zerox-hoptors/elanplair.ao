@@ -110,9 +110,10 @@ export function base(b){
 }
 const lessonPrompt=b=>base(b)+`${b.goal?`\nМұғалім қойған сабақ мақсаты: ${b.goal}.`:''}
 ${lessonMinutes(b.minutes)} минуттық ${b.kind==='Ашық сабақ'?'ашық сабақтың ':''}қысқа мерзімді жоспардың мазмұнын құрастыр. Сабақ джигсо әдісімен өтеді: басы, жаңа тақырып, джигсо (сарапшы топтар мен жеке тапсырма), бекіту. Кестені, уақытты, балды жүйе өзі қояды, сен ТЕК JSON қайтар:
-{"section":"бөлім атауы","aims":["оқушы не істей алады"],"value":"land","hook":{"question":"","answer":""},"terms":[["ұғым","анықтамасы"]],"book":"","example":{"text":"","answer":""},"study":"","table":{"heads":["1-топ","2-топ","3-топ"],"rows":[["белгі","1-топтың жауабы","2-топтың жауабы","3-топтың жауабы"]]},"tasks":{"a":{"text":"","answer":"","criterion":""},"b":{"text":"","answer":"","criterion":""},"c":{"text":"","answer":"","criterion":""}},"quiz":[{"question":"","answer":""}],"life":{"text":"","answer":""},"ask":"","home":{"a":"","b":"","c":""},"resources":[""]}
+{"section":"бөлім атауы","aims":["оқушы не істей алады"],"value":"land","hook":{"question":"","answer":""},"terms":[["ұғым","анықтамасы"]],"book":"","example":{"text":"","answer":""},"study":"","table":{"heads":["1-топ","2-топ","3-топ"],"rows":[["белгі","1-топтың жауабы","2-топтың жауабы","3-топтың жауабы"]]},"tasks":{"a":{"text":"","answer":"","criterion":""},"b":{"text":"","answer":"","criterion":""},"c":{"text":"","answer":"","criterion":""}},"quiz":[{"question":"","answer":""}],"life":{"text":"","answer":""},"picture":["1-топтың суретінде не салынады"],"ask":"","home":{"a":"","b":"","c":""},"resources":[""]}
 aims: 3–4 өлшенетін мақсат, «…атайды», «…түсіндіреді» түрінде; aims, criterion, home мәтінін кіші әріптен баста (жалқы есімнен басқасын). value: land (отаншылдық), unity (бірлік), law (заң мен тәртіп), work (еңбекқорлық), make (жаңашылдық) ішінен тақырыпқа сайы. hook: өмірден алынған проблемалық сұрақ. terms: 3–4 ұғым не ереже, формула. book: оқулықпен нақты қандай жұмыс істеледі (оқулықтан дәйексөз ойлап таппа). example: мұғалім көрсететін мысал, есеп не қауіпсіз тәжірибе және оның нәтижесі.
 table: тақырыпты салыстыруға болатын дәл 3 бөлікке бөл, heads солардың қысқа атауы, 3–4 жол, әр ұяшық 1–5 сөз. study: сарапшы топ өз бөлігінен нені анықтайды, үтірмен.
+picture: heads ретімен әр топқа бір сипаттама: оқулықтағы сызбадай, тақырыптың осы бөлігін дәл көрсететін зат, пішін, орналасуы, түсі (сөз емес, сурет). Тақырып атауында бірнеше ұғым болса, бірде-бірін тастама: heads пен picture тақырыпты түгел қамтысын.
 tasks: a қолдануға, b талдауға, c шығармашылық не күрделі; text тапсырманың ТОЛЫҚ мәтіні (сан, сөйлем, дерегімен), answer нақты дұрыс жауап, criterion «заттарды жіктейді» сияқты қысқа дескриптор. quiz: 3 қысқа сұрақ. life: өмірлік жағдаят пен шешімі. ask: ЖИ-ге жазылатын бір сөйлем сұрақ. home: a барлығына, b орташа, c күрделі деңгей. resources: 1–3 нақты құрал (сайт сілтемесін ойлап таппа). Markdown қолданба.`;
 const assessmentPrompt=(b,p)=>base(b)+`
 «${b.kind}» жұмысын ҚР БҒМ 2008 жылғы 18 наурыздағы №125 бұйрығымен бекітілген критериалды бағалау талаптарына сай құрастыр. Ең жоғары балл: ${p}. Орындау уақыты: ${LIMITS[b.kind].time} минут.${b.kind==='ТЖБ'?' Тоқсан материалын қамтитын, әртүрлі деңгейдегі тапсырмалар болсын.':''} Кестелерді жүйе өзі жасайды, сен ТЕК JSON қайтар:
@@ -188,6 +189,23 @@ export function cleanSvg(text){
  if((s.match(/<(path|rect|circle|ellipse|polygon|line)\b/gi)||[]).length<3)return null;
  const open=/<svg[^>]*>/i.exec(s)[0],box=/viewBox\s*=\s*["']([^"']+)["']/i.exec(open)?.[1]||'0 0 1200 900';
  return s.replace(open,`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="${box}" width="1200" height="900" preserveAspectRatio="xMidYMid slice">`);
+}
+/** One wide picture of a lesson: every part of the topic in a frame of its own. The names under the frames are written here, so they are always right. */
+export async function drawLesson(env,{topic,subject,grade,heads,scenes}){
+ const n=heads.length,deadline=Date.now()+50000,esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+ const prompt=`Draw ${n} small textbook figures for a school lesson in Kazakhstan. Subject: ${subject}, grade ${grade}. The whole topic of the lesson, in the words of the teacher: «${topic}». The figures stand side by side and show the parts of this topic, so a pupil sees the difference at once:
+${heads.map((h,i)=>`${i+1}. «${h}»: ${scenes[i]||h}`).join('\n')}
+Return ONLY ${n} separate <svg> elements in this order, each with xmlns and viewBox="0 0 400 400". Scientifically and historically correct, exactly about the topic, nothing decorative. Same scale, colours and line width in all figures; flat clean shapes with dark outlines, a very light background over the whole frame, the main object large and in the middle, everything inside the frame. At most 45 shapes in a figure. No words; only short numbers, formulas or letters where the figure needs them. No <image>, no scripts, no external links.`;
+ for(let i=0;i<2;i++){
+  const a=await complete(env,prompt,false,deadline),parts=(a.text.match(/<svg[\s\S]*?<\/svg>/gi)||[]).map(cleanSvg);
+  if(parts.length===n&&parts.every(Boolean)){
+   const w=400*n+20*(n+1),body=parts.map((s,k)=>{const x=20+k*420,box=/viewBox="([^"]*)"/.exec(s)[1].replace(/[^\d.\s,-]/g,'')||'0 0 400 400',inner=s.replace(/^<svg[^>]*>/i,'').replace(/<\/svg>$/i,'').replace(/\bid\s*=\s*["']([^"']+)["']/g,`id="p${k}$1"`).replace(/url\(\s*['"]?#([^)'"]+)['"]?\s*\)/g,`url(#p${k}$1)`).replace(/href\s*=\s*["']#([^"']+)["']/g,`href="#p${k}$1"`),size=Math.min(46,Math.floor(640/Math.max(1,heads[k].length)));
+    return`<svg x="${x}" y="20" width="400" height="400" viewBox="${box}">${inner}</svg><rect x="${x}" y="20" width="400" height="400" fill="none" stroke="#374151" stroke-width="3"/><text x="${x+200}" y="462" font-size="${size}" font-weight="700" text-anchor="middle" fill="#111827">${esc(heads[k])}</text>`}).join('');
+   return{image:'data:image/svg+xml;base64,'+Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${w} 484" width="${w}" height="484" font-family="Arial, sans-serif"><rect width="${w}" height="484" fill="#fff"/>${body}</svg>`).toString('base64'),model:a.model,drawn:true};
+  }
+  console.warn('Lesson picture rejected',parts.length);
+ }
+ throw new AIError('Сурет шықпады. Қайталап көріңіз.',502);
 }
 export async function generateImage(env,{prompt,style}){
  if(!aiReady(env))throw new AIError('ЖИ кілті қосылмаған. Әкімші серверге GEMINI_API_KEY енгізуі керек.',503);

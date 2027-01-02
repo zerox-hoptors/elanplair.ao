@@ -53,7 +53,7 @@ export const runs = (s: string) => s.split(/(\*\*[^*]+\*\*)/).filter(Boolean).ma
 export const isExam = (b: Block[]) => b.some(x => x.t === 'lines' || x.t === 'box');
 export const isWide = (b: Block[]) => !isExam(b) && b.some(x => x.t === 'table' && x.rows[0].length >= 5);
 export const widths = (n: number, exam = false) => exam && n === 5 ? [14, 35, 20, 20, 11] : exam && n === 4 ? [28, 14, 47, 11] : n === 2 ? [30, 70] : n === 5 ? [14, 30, 24, 18, 14] : n === 7 ? [5, 17, 22, 23, 9, 12, 12] : Array(n).fill(100 / n);
-export const fileName = (s: string) => s.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 90) || 'Elainplair-ai';
+export const fileName = (s: string) => s.replace(/[\\/:*?"<>|\n]+/g, ' ').trim().slice(0, 115).trim() || 'Elainplair-ai';
 export const photoUrl = (id: string) => '/api/photo?id=' + encodeURIComponent(id);
 
 export function save(blob: Blob, name: string) {

@@ -1,4 +1,4 @@
-import { aiReady, chat, generateMaterial, generateImage, listen, AIError } from './ai.js';
+import { aiReady, chat, drawLesson, generateMaterial, generateImage, listen, AIError } from './ai.js';
 import { isTool, make, song, speech } from './media.js';
 import { livePupil, liveTeacher } from './live.js';
 import { questPupil, questTeacher } from './quest.js';
@@ -253,7 +253,7 @@ export async function api(req, env, db) {
     return m && (m.owner === user.id || m.published === 1 || admin) ? json({ material: m, mine: m.owner === user.id }) : err('Материал табылмады.', 404);
   }
   if (at('POST', 'materials')) {
-    const title = cut(body.title, 200), content = String(body.content || ''), kind = cut(body.kind, 60) || 'ҚМЖ', grade = Math.min(11, Math.max(1, Math.round(Number(body.grade)) || 5));
+    const title = cut(body.title, 520), content = String(body.content || ''), kind = cut(body.kind, 60) || 'ҚМЖ', grade = Math.min(11, Math.max(1, Math.round(Number(body.grade)) || 5));
     if (!title || !content || content.length > 400_000) return err('Материалдың атауы мен мәтінін тексеріңіз.');
     const published = body.published ? (admin ? 1 : 2) : 0, values = [title, grade, cut(body.subject, 100), kind, content, published];
     if (body.id) {
@@ -282,7 +282,7 @@ export async function api(req, env, db) {
   }
   if (at('DELETE', 'photos')) { await db.run('DELETE FROM attachments WHERE id=? AND owner=?', cut(body.id, 60), user.id); return json({ ok: true }) }
   if (at('GET', 'photo')) {
-    const f = await db.first("SELECT a.mime,a.data FROM attachments a WHERE a.id=? AND (a.owner=? OR EXISTS(SELECT 1 FROM materials m WHERE m.owner=a.owner AND (m.published=1 OR (m.published=2 AND ?)) AND instr(m.content,'photo:'||a.id)>0))", q('id'), user.id, admin ? 1 : 0);
+    const f = await db.first("SELECT a.mime,a.data FROM attachments a WHERE a.id=? AND (a.owner=? OR EXISTS(SELECT 1 FROM materials m WHERE m.owner=a.owner AND (m.published=1 OR (m.published=2 AND ?)) AND instr(m.content,a.id)>0))", q('id'), user.id, admin ? 1 : 0);
     if (!f || !/^image\/(png|jpeg|webp)$/.test(f.mime)) return err('Фото табылмады.', 404);
     return new Response(Uint8Array.from(atob(f.data), c => c.charCodeAt(0)), { headers: { 'Content-Type': f.mime, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' } });
   }
@@ -307,6 +307,8 @@ export async function api(req, env, db) {
       }
       const topic = cut(body.topic, 801);
       if (!topic || topic.length > (path === '/api/image' ? 800 : 500)) return err('Тақырыпты жазыңыз (500 таңбаға дейін).');
+      const words = (v, n) => (Array.isArray(v) ? v : []).slice(0, 4).map(x => cut(x, n)), heads = words(body.heads, 60);
+      if (path === '/api/image' && heads.length > 1 && heads.every(Boolean)) return json(await drawLesson(env, { topic, heads, scenes: words(body.scenes, 300), subject: cut(body.subject, 100), grade: Math.min(11, Math.max(1, Math.round(Number(body.grade)) || 5)) }));
       if (path === '/api/image') return json(await generateImage(env, { prompt: topic, style: cut(body.style, 30) }));
       const grade = Number(body.grade);
       if (!Number.isInteger(grade) || grade < 1 || grade > 11) return err('Сыныпты 1–11 аралығында таңдаңыз.');

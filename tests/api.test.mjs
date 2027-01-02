@@ -80,6 +80,13 @@ test('БЖБ/ТЖБ points match the maximum and the grade scale', () => {
   for (const x of ['Дескриптор', 'Жауап кілті', 'Балл қою кестесі', 'Бағалау критерийі']) assert.ok(md.includes(x), x);
 });
 
+test('a picture inside a published plan is seen by other teachers, a private one is not', async () => {
+  const { call, login } = await setup(), admin = await login(env.ADMIN_EMAIL, env.ADMIN_PASSWORD); await call('POST', 'users', { name: 'a', email: 'a@x.kz', password: 'good-pass-1' }, admin);
+  const a = await login('a@x.kz', 'good-pass-1'), photo = async () => (await call('POST', 'photos', { data: 'data:image/png;base64,AAAA' }, admin)).id, shown = await photo(), hidden = await photo();
+  for (const [id, published] of [[shown, true], [hidden, false]]) await call('POST', 'materials', { title: 'ҚМЖ', content: JSON.stringify({ plan: 1, blocks: [{ k: 'art', id }] }), grade: 5, published }, admin);
+  assert.equal((await call('GET', 'photo?id=' + shown, null, a)).status, 200); assert.equal((await call('GET', 'photo?id=' + hidden, null, a)).status, 404);
+});
+
 test('broken AI game data is rejected', () => {
   assert.throws(() => normalizeGame({ questions: [{ q: 'a', options: ['1', '1', '2', '3'], answer: 0 }], pairs: [] }));
 });
