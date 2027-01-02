@@ -1,4 +1,5 @@
 // Markdown → on-screen editor, Word (.docx), print and PowerPoint. One parser keeps them identical.
+import { planIn } from '../shared/lesson.js';
 export type Block =
   | { t: 'h'; level: number; text: string }
   | { t: 'p'; text: string }
@@ -72,8 +73,10 @@ export async function loadPhoto(id: string) {
   return { data: await blob.arrayBuffer(), w: img.width, h: img.height };
 }
 
+/** A plan has a form of its own; every other document is Markdown. */
 export async function saveDocx(md: string, title: string) { save(await docxBlob(md, title), fileName(title) + '.docx') }
 export async function docxBlob(md: string, title: string) {
+  const plan = planIn(md); if (plan) return (await import('./plan')).planDocx(plan, title);
   const d = await import('docx'), blocks = parseBlocks(md), wide = isWide(blocks), font = 'Times New Roman';
   const text = (s: string, o: { size?: number; bold?: boolean } = {}) => runs(s).flatMap(r => r.s.split('\n').map((x, i) => new d.TextRun({ text: x, break: i ? 1 : undefined, bold: o.bold || r.b, font, size: o.size || 24 })));
   const line = { style: d.BorderStyle.SINGLE, size: 4, color: '000000' }, borders = { top: line, bottom: line, left: line, right: line }, total = wide ? 14570 : 9638;

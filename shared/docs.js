@@ -16,11 +16,11 @@ export function maxPoints(kind,wanted){const l=LIMITS[kind],n=Math.round(Number(
 // 0–39% → 2, 40–64% → 3, 65–84% → 4, 85–100% → 5. Integer maths avoids 0.65*20 float drift.
 export function gradeScale(max){const at=p=>Math.ceil(p*max/100),a=at(40),b=at(65),c=at(85);return[{grade:2,from:0,to:a-1,pct:'0–39%'},{grade:3,from:a,to:b-1,pct:'40–64%'},{grade:4,from:b,to:c-1,pct:'65–84%'},{grade:5,from:c,to:max,pct:'85–100%'}]}
 const T={
-kk:{school:'(білім беру ұйымының атауы)',plan:'Қысқа мерзімді (сабақ) жоспар',subject:'Пән',section:'Бөлім',teacher:'Педагогтің Т.А.Ә.',date:'Күні',grade:'Сынып',present:'Қатысушылар саны',absent:'Қатыспағандар саны',topic:'Сабақтың тақырыбы',objectives:'Оқу бағдарламасына сәйкес оқыту мақсаттары',goals:'Сабақтың мақсаты',values:'Құндылықтарға баулу',flow:'САБАҚТЫҢ БАРЫСЫ',cols:['Сабақтың кезеңі / уақыт','Педагогтің әрекеті','Оқушының әрекеті','Бағалау','Ресурстар'],min:'мин',unset:'Мұғалім оқу бағдарламасынан нақтылайды',
+kk:{subject:'Пән',section:'Бөлім',grade:'Сынып',unset:'Мұғалім оқу бағдарламасынан нақтылайды',
  bzhb:'Бөлім бойынша жиынтық бағалау (БЖБ)',tzhb:'Тоқсандық жиынтық бағалау (ТЖБ)',interim:'Аралық бағалау',quarter:'Тоқсан',theme:'Тақырып',criteria:'Бағалау критерийі',time:'Орындау уақыты',max:'Ең жоғары балл',levels:'Ойлау дағдыларының деңгейі',spec:'Тапсырмалар сипаттамасы',task:'Тапсырма',num:'Тапсырма №',type:'Тапсырма түрі',obj:'Оқу мақсаты',points:'Балл',tasks:'Тапсырмалар',name:'Аты-жөні: ______________________  Сыныбы: ________  Күні: __________',scheme:'Балл қою кестесі',desc:'Дескриптор',total:'Барлығы',key:'Жауап кілті (мұғалімге)',answer:'Дұрыс жауап',scale:'Балды бағаға ауыстыру',mark:'Баға',range:'Балл аралығы',pct:'Пайыз'},
-ru:{school:'(наименование организации образования)',plan:'Краткосрочный (поурочный) план',subject:'Предмет',section:'Раздел',teacher:'Ф.И.О. педагога',date:'Дата',grade:'Класс',present:'Количество присутствующих',absent:'Количество отсутствующих',topic:'Тема урока',objectives:'Цели обучения в соответствии с учебной программой',goals:'Цель урока',values:'Привитие ценностей',flow:'ХОД УРОКА',cols:['Этап урока / время','Действия педагога','Действия ученика','Оценивание','Ресурсы'],min:'мин',unset:'Педагог уточняет по учебной программе',
+ru:{subject:'Предмет',section:'Раздел',grade:'Класс',unset:'Педагог уточняет по учебной программе',
  bzhb:'Суммативное оценивание за раздел (СОР)',tzhb:'Суммативное оценивание за четверть (СОЧ)',interim:'Промежуточное оценивание',quarter:'Четверть',theme:'Тема',criteria:'Критерий оценивания',time:'Время выполнения',max:'Максимальный балл',levels:'Уровень мыслительных навыков',spec:'Характеристика заданий',task:'Задание',num:'№ задания',type:'Тип задания',obj:'Цель обучения',points:'Балл',tasks:'Задания',name:'Ф.И.: ______________________  Класс: ________  Дата: __________',scheme:'Схема выставления баллов',desc:'Дескриптор',total:'Итого',key:'Ключ (для учителя)',answer:'Правильный ответ',scale:'Перевод баллов в оценку',mark:'Оценка',range:'Диапазон баллов',pct:'Процент'},
-en:{school:'(name of the school)',plan:'Short-term lesson plan',subject:'Subject',section:'Unit',teacher:'Teacher’s full name',date:'Date',grade:'Grade',present:'Number present',absent:'Number absent',topic:'Lesson title',objectives:'Learning objectives according to the curriculum',goals:'Lesson objectives',values:'Values',flow:'COURSE OF THE LESSON',cols:['Stage / time','Teacher’s actions','Students’ actions','Assessment','Resources'],min:'min',unset:'Teacher confirms from the curriculum',
+en:{subject:'Subject',section:'Unit',grade:'Grade',unset:'Teacher confirms from the curriculum',
  bzhb:'Summative assessment for the unit',tzhb:'Summative assessment for the term',interim:'Interim assessment',quarter:'Term',theme:'Topic',criteria:'Assessment criterion',time:'Duration',max:'Maximum mark',levels:'Level of thinking skills',spec:'Task specification',task:'Task',num:'Task №',type:'Task type',obj:'Learning objective',points:'Mark',tasks:'Tasks',name:'Name: ______________________  Class: ________  Date: __________',scheme:'Mark scheme',desc:'Descriptor',total:'Total',key:'Answer key (teacher only)',answer:'Correct answer',scale:'Mark to grade conversion',mark:'Grade',range:'Marks',pct:'Percent'}};
 export const kindLabel=(k,lang)=>{const t=T[lang]||T.kk;return k==='БЖБ'?t.bzhb:k==='ТЖБ'?t.tzhb:t.interim};
 const str=(v,n=6000)=>(Array.isArray(v)?v.map(x=>'• '+x).join('\n'):String(v??'')).trim().slice(0,n);
@@ -38,16 +38,6 @@ export function fitSum(values,total){
  while(sum()!==total){const up=sum()<total,i=v.indexOf(Math.max(...v));v[i]+=up?1:-1}
  return v;
 }
-// The homework always has a row of its own, even when the AI has put it into the last stage.
-const HOME={kk:'Үй тапсырмасы',ru:'Домашнее задание',en:'Homework'},HOMEROW=/(^|\. )(үй тапсырмасы|домашнее задание|homework)\.?$/i;
-const HOMEDO={kk:['Күнделікке жазады, түсінбегенін сұрайды.','Келесі сабақта тексеріледі','Оқулық, күнделік'],ru:['Записывает в дневник, задаёт вопросы.','Проверяется на следующем уроке','Учебник, дневник'],en:['Writes it down and asks questions.','Checked at the next lesson','Textbook, diary']};
-export function normalizeLesson(raw,total=45,lang='kk'){
- const stages=(Array.isArray(raw?.stages)?raw.stages:[]).filter(s=>s&&str(s.teacher)&&str(s.student)).slice(0,12);
- if(stages.length<3)throw Error('Жоспардың кезеңдері толық емес');
- if(!stages.some(s=>HOMEROW.test(str(s.name)))){const l=HOME[lang]?lang:'kk',[student,assessment,resources]=HOMEDO[l];stages.push({name:HOME[l],minutes:2,teacher:str(raw.home)||'…',student,assessment,resources})}
- const minutes=fitSum(stages.map(s=>s.minutes),lessonMinutes(total));
- return{section:str(raw.section,300),goals:list(raw.goals),values:str(raw.values,600),stages:stages.map((s,i)=>({name:str(s.name,200),minutes:minutes[i],teacher:str(s.teacher),student:str(s.student),assessment:str(s.assessment),resources:str(s.resources)}))};
-}
 export function normalizeAssessment(raw,total){
  const tasks=(Array.isArray(raw?.tasks)?raw.tasks:[]).filter(t=>t&&str(t.text)).slice(0,12).map(t=>({text:str(t.text),type:str(t.type,120),objective:str(t.objective,500),criterion:str(t.criterion,500),level:str(t.level,120),answer:str(t.answer),descriptors:(Array.isArray(t.descriptors)?t.descriptors:[]).filter(d=>d&&str(d.text)).map(d=>({text:str(d.text,500),points:d.points}))})).filter(t=>t.descriptors.length&&t.answer);
  if(tasks.length<2)throw Error('Тапсырмалар толық емес');
@@ -56,12 +46,6 @@ export function normalizeAssessment(raw,total){
  flat.forEach((d,i)=>{d.points=fit[i]});
  for(const t of tasks)t.points=t.descriptors.reduce((a,d)=>a+d.points,0);
  return{section:str(raw.section,300),objectives:list(raw.objectives),tasks};
-}
-export function renderLesson(p,o){
- const t=T[o.lang]||T.kk;
- return[o.school||'______________________________\n'+t.school,'','# '+t.plan,'',t.subject+': '+o.subject,'',passport([
- [t.section,o.section||p.section||'______________________'],[t.teacher,o.teacher||'______________________'],[t.date,o.date||'______________________'],[t.grade,o.grade],[t.present,'______'],[t.absent,'______'],[t.topic,o.topic],[t.objectives,o.objective||t.unset],[t.goals,p.goals],[t.values,p.values]]),
- '','## '+t.flow,'',table(t.cols,p.stages.map(s=>[s.name+'\n'+s.minutes+' '+t.min,s.teacher,s.student,s.assessment,s.resources]))].join('\n');
 }
 // Room for the pupil's own answer: ruled lines, or an empty box where something is calculated or drawn.
 const SPACE={kk:'Жауабы',ru:'Ответ',en:'Answer'},WORK=/есеп|задач|calculat|problem|график|сызба|чертёж|кескін/i;
@@ -121,5 +105,4 @@ export function renderTest(p,o){
 }
 // Empty official forms for teachers who prefer to write everything themselves, or when AI is off.
 const LINE='…';
-export const blankLesson=(minutes=45,lang='kk')=>{const m=lessonMinutes(minutes);return normalizeLesson({goals:[LINE],values:LINE,stages:[['Сабақтың басы',5],['Сабақтың ортасы',m-10],['Сабақтың соңы',5]].map(([name,min])=>({name,minutes:min,teacher:LINE,student:LINE,assessment:LINE,resources:LINE}))},m,lang)};
 export const blankAssessment=points=>{const n=points>=25?6:4;return normalizeAssessment({objectives:[],tasks:Array.from({length:n},(_,i)=>({text:LINE,type:LINE,objective:LINE,criterion:LINE,level:i<n/3?'Білу және түсіну':i<n*2/3?'Қолдану':'Жоғары деңгей дағдылары',answer:LINE,descriptors:[{text:LINE,points:1},{text:LINE,points:1}]}))},points)};

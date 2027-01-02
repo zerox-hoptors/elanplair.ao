@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { chat, generateImage, generateMaterial } from '../server/ai.js';
+import { planIn, planText } from '../shared/lesson.js';
+import { LESSON } from './lesson.fixture.mjs';
 
 const env = { GEMINI_API_KEY: 'test' };
 const gemini = parts => Response.json({ candidates: [{ finishReason: 'STOP', content: { parts } }] });
 function stub(...replies) { const seen = []; globalThis.fetch = async (url, o) => { seen.push({ url, body: JSON.parse(o.body) }); return replies[Math.min(seen.length, replies.length) - 1]() }; return seen }
 const base = { topic: 'Күш', subject: 'Физика', grade: 7, language: 'kk' };
-const stage = (name, minutes) => ({ name, minutes, teacher: 'Есеп береді', student: 'Шығарады', assessment: '1 балл', resources: 'Оқулық' });
 
-test('ҚМЖ from AI is put into the official form and fixed to the lesson length', async () => {
-  const seen = stub(() => gemini([{ text: '```json\n' + JSON.stringify({ goals: ['a'], values: 'b', stages: [stage('Басы', 9), stage('Ортасы', 40), stage('Соңы', 9)] }) + '\n```' }]));
-  const { content } = await generateMaterial(env, { ...base, kind: 'ҚМЖ', minutes: 40 });
-  assert.equal([...content.matchAll(/<br>(\d+) мин/g)].reduce((a, m) => a + +m[1], 0), 40);
-  assert.match(seen[0].body.contents[0].parts[0].text, /№130/);
+test('ҚМЖ from AI is put into the form of the owner, an unfinished answer is asked for again', async () => {
+  const seen = stub(() => gemini([{ text: '{"aims":["a"]}' }]), () => gemini([{ text: '```json\n' + JSON.stringify(LESSON) + '\n```' }]));
+  const { content } = await generateMaterial(env, { ...base, kind: 'ҚМЖ', minutes: 40 }), text = planText(planIn(content));
+  assert.equal(seen.length, 2); assert.match(text, /Бекіту, рефлексия 29–40 мин/); assert.match(text, /A\. Топтастыр|Топтастыр: мұз/);
 });
 test('БЖБ: a malformed answer is retried, primary grades are refused', async () => {
   const good = { tasks: [1, 2, 3].map(() => ({ text: 't', answer: 'a', criterion: 'c', descriptors: [{ text: 'd', points: 1 }, { text: 'e', points: 1 }] })) };

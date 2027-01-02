@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { api } from '../server/app.js';
 import { openDb } from '../server/db.js';
-import { blankAssessment, blankLesson, gradeScale, maxPoints, normalizeAssessment, normalizeGame, normalizeLesson, renderAssessment, renderLesson } from '../shared/docs.js';
+import { blankAssessment, gradeScale, maxPoints, normalizeAssessment, normalizeGame, renderAssessment } from '../shared/docs.js';
 
 const env = { ADMIN_EMAIL: 'boss@school.test', ADMIN_PASSWORD: 'test-pw' };
 async function setup() {
@@ -72,15 +72,6 @@ test('login limit, foreign origin and photo type checks', async () => {
   assert.equal(last.status, 429);
 });
 
-test('ҚМЖ follows the №130 form and the minutes always add up', () => {
-  for (const total of [35, 40, 45]) {
-    const p = normalizeLesson({ stages: [3, 50, 4, 9].map(minutes => ({ name: 'к', minutes, teacher: 'a|b\nc', student: 's' })) }, total);
-    assert.equal(p.stages.reduce((a, s) => a + s.minutes, 0), total);
-  }
-  const md = renderLesson(blankLesson(40), { subject: 'Физика', grade: 7, topic: 'Күш', lang: 'kk' });
-  for (const x of ['Қысқа мерзімді (сабақ) жоспар', 'Бөлім', 'Педагогтің Т.А.Ә.', 'Күні', 'Сынып', 'Қатысушылар саны', 'Қатыспағандар саны', 'Сабақтың тақырыбы', 'оқыту мақсаттары', 'Сабақтың мақсаты', '| Сабақтың кезеңі / уақыт | Педагогтің әрекеті | Оқушының әрекеті | Бағалау | Ресурстар |']) assert.ok(md.includes(x), x);
-});
-
 test('БЖБ/ТЖБ points match the maximum and the grade scale', () => {
   const raw = { tasks: [1, 2, 3].map(() => ({ text: 't', answer: 'a', descriptors: [{ text: 'd', points: 9 }, { text: 'e', points: 1 }] })) };
   for (const max of [7, 20, 25, 30]) assert.equal(normalizeAssessment(raw, max).tasks.reduce((a, t) => a + t.points, 0), max);
@@ -92,12 +83,8 @@ test('БЖБ/ТЖБ points match the maximum and the grade scale', () => {
 test('broken AI game data is rejected', () => {
   assert.throws(() => normalizeGame({ questions: [{ q: 'a', options: ['1', '1', '2', '3'], answer: 0 }], pairs: [] }));
 });
-test('ТЖБ takes any maximum from 20 to 30 and ҚМЖ always has a homework row', () => {
+test('ТЖБ takes any maximum from 20 to 30 and nothing else', () => {
   for (const n of [20, 23, 30]) assert.equal(maxPoints('ТЖБ', n), n); for (const n of [19, 31, 'x']) assert.equal(maxPoints('ТЖБ', n), 25); assert.equal(maxPoints('БЖБ', 25), 10);
-  const st = (name, minutes) => ({ name, minutes, teacher: 'т', student: 'о' }), three = [st('Сабақтың басы', 5), st('Сабақтың ортасы', 35), st('Сабақтың соңы. Үй тапсырмасын тексеру', 5)];
-  const a = normalizeLesson({ stages: three, home: '12-есеп' }, 45), last = a.stages.at(-1); assert.equal(last.name, 'Үй тапсырмасы'); assert.equal(last.teacher, '12-есеп'); assert.equal(a.stages.reduce((n, x) => n + x.minutes, 0), 45);
-  assert.equal(normalizeLesson({ stages: [...three, st('Үй тапсырмасы', 2)] }, 45).stages.length, 4); assert.equal(normalizeLesson({ stages: three }, 40, 'ru').stages.at(-1).name, 'Домашнее задание');
-  assert.match(renderLesson(blankLesson(45), { subject: 'Физика', grade: 7, topic: 'Күш', lang: 'kk' }), /Үй тапсырмасы<br>\d мин/);
 });
 
 test('only the main administrator gives and takes the administrator role', async () => {

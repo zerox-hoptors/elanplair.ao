@@ -1,5 +1,6 @@
 import{AsyncLocalStorage}from'node:async_hooks';
-import{isAssessment,isLesson,maxPoints,assessmentError,lessonMinutes,normalizeLesson,normalizeAssessment,normalizeGame,normalizeTest,renderTest,renderLesson,renderAssessment,LIMITS}from'../shared/docs.js';
+import{isAssessment,isLesson,maxPoints,assessmentError,lessonMinutes,normalizeAssessment,normalizeGame,normalizeTest,renderTest,renderAssessment,LIMITS}from'../shared/docs.js';
+import{normalizeLesson,renderLesson}from'../shared/lesson.js';
 export class AIError extends Error{constructor(message,status){super(message);this.status=status}}
 export const GAME_KIND='Ойын жинағы';
 // Two orders: chat and other short jobs start with the quickest model, documents and tests with the cleverer one.
@@ -107,12 +108,12 @@ export function base(b){
 Оқу мақсаты: ${b.objective||'мұғалім енгізбеді; ресми кодты ойдан шығарма, тек тақырыпқа сай өлшенетін мақсат тұжырымда'}.${b.notes?`\nМұғалімнің қосымша тілегі: ${b.notes}`:''}
 Ережелер: жалпы сөз емес, нақты тапсырма, нақты мысал, нақты жауап бер; фактілер, есептер мен жауаптар дұрыс болсын, есептерді қайта шығарып тексер; дәйексөз бен дереккөзді ойдан шығарма; мазмұн ${b.grade}-сынып оқушысының жасына сай болсын.`;
 }
-const lessonPrompt=b=>base(b)+`
-ҚР БҒМ 2020 жылғы 6 сәуірдегі №130 бұйрығы бойынша ${lessonMinutes(b.minutes)} минуттық ${b.kind==='Ашық сабақ'?'ашық сабақтың ':''}қысқа мерзімді сабақ жоспарының мазмұнын құрастыр. Кесте мен рәсімдеуді жүйе өзі жасайды, сен ТЕК JSON қайтар:
-{"section":"бөлім атауы","goals":["өлшенетін сабақ мақсаты"],"values":"құндылық және ол сабақта қалай көрінеді","stages":[{"name":"Сабақтың басы","minutes":5,"teacher":"...","student":"...","assessment":"...","resources":"..."}],"home":"үй тапсырмасының толық мәтіні"}
-stages: 4–7 кезең; атаулары «Сабақтың басы», «Сабақтың ортасы» (мысалы «Сабақтың ортасы. 1-тапсырма»), «Сабақтың соңы»; minutes қосындысы дәл ${lessonMinutes(b.minutes)}.
-teacher — мұғалім не істейді және тапсырманың ТОЛЫҚ мәтіні (сұрақтар, есептер, сөйлемдер), әдіс атауы, саралау. student — оқушы не істейді және күтілетін дұрыс жауаптар. assessment — дескрипторлар балымен және кері байланыс тәсілі. resources — нақты құралдар.
-Міндетті: үй тапсырмасын тексеру не білімді өзектендіру, жеке және жұптық/топтық жұмыс, саралау, қалыптастырушы бағалау, рефлексия. Үй тапсырмасын кезеңге қоспа, home өрісіне бөлек жаз: нақты не істеу керек, қалай тексеріледі. Ұяшық ішінде жаңа жолды \\n арқылы бер, «|» таңбасын және Markdown қолданба.`;
+const lessonPrompt=b=>base(b)+`${b.goal?`\nМұғалім қойған сабақ мақсаты: ${b.goal}.`:''}
+${lessonMinutes(b.minutes)} минуттық ${b.kind==='Ашық сабақ'?'ашық сабақтың ':''}қысқа мерзімді жоспардың мазмұнын құрастыр. Сабақ джигсо әдісімен өтеді: басы, жаңа тақырып, джигсо (сарапшы топтар мен жеке тапсырма), бекіту. Кестені, уақытты, балды жүйе өзі қояды, сен ТЕК JSON қайтар:
+{"section":"бөлім атауы","aims":["оқушы не істей алады"],"value":"land","hook":{"question":"","answer":""},"terms":[["ұғым","анықтамасы"]],"book":"","example":{"text":"","answer":""},"study":"","table":{"heads":["1-топ","2-топ","3-топ"],"rows":[["белгі","1-топтың жауабы","2-топтың жауабы","3-топтың жауабы"]]},"tasks":{"a":{"text":"","answer":"","criterion":""},"b":{"text":"","answer":"","criterion":""},"c":{"text":"","answer":"","criterion":""}},"quiz":[{"question":"","answer":""}],"life":{"text":"","answer":""},"ask":"","home":{"a":"","b":"","c":""},"resources":[""]}
+aims: 3–4 өлшенетін мақсат, «…атайды», «…түсіндіреді» түрінде; aims, criterion, home мәтінін кіші әріптен баста (жалқы есімнен басқасын). value: land (отаншылдық), unity (бірлік), law (заң мен тәртіп), work (еңбекқорлық), make (жаңашылдық) ішінен тақырыпқа сайы. hook: өмірден алынған проблемалық сұрақ. terms: 3–4 ұғым не ереже, формула. book: оқулықпен нақты қандай жұмыс істеледі (оқулықтан дәйексөз ойлап таппа). example: мұғалім көрсететін мысал, есеп не қауіпсіз тәжірибе және оның нәтижесі.
+table: тақырыпты салыстыруға болатын дәл 3 бөлікке бөл, heads солардың қысқа атауы, 3–4 жол, әр ұяшық 1–5 сөз. study: сарапшы топ өз бөлігінен нені анықтайды, үтірмен.
+tasks: a қолдануға, b талдауға, c шығармашылық не күрделі; text тапсырманың ТОЛЫҚ мәтіні (сан, сөйлем, дерегімен), answer нақты дұрыс жауап, criterion «заттарды жіктейді» сияқты қысқа дескриптор. quiz: 3 қысқа сұрақ. life: өмірлік жағдаят пен шешімі. ask: ЖИ-ге жазылатын бір сөйлем сұрақ. home: a барлығына, b орташа, c күрделі деңгей. resources: 1–3 нақты құрал (сайт сілтемесін ойлап таппа). Markdown қолданба.`;
 const assessmentPrompt=(b,p)=>base(b)+`
 «${b.kind}» жұмысын ҚР БҒМ 2008 жылғы 18 наурыздағы №125 бұйрығымен бекітілген критериалды бағалау талаптарына сай құрастыр. Ең жоғары балл: ${p}. Орындау уақыты: ${LIMITS[b.kind].time} минут.${b.kind==='ТЖБ'?' Тоқсан материалын қамтитын, әртүрлі деңгейдегі тапсырмалар болсын.':''} Кестелерді жүйе өзі жасайды, сен ТЕК JSON қайтар:
 {"section":"бөлім атауы","objectives":["оқу мақсаты"],"tasks":[{"text":"оқушыға арналған толық тапсырма","type":"Көп таңдауы бар / Қысқа жауап / Толық жауап","objective":"осы тапсырма тексеретін мақсат","criterion":"бағалау критерийі","level":"Білу және түсіну / Қолдану / Жоғары деңгей дағдылары","descriptors":[{"text":"оқушы не істейді","points":1}],"answer":"толық дұрыс жауап немесе шешу жолы"}]}
@@ -165,7 +166,7 @@ const RULES={
 export async function generateMaterial(env,input){
  const b={...input},deadline=Date.now()+54000,opts={...b,lang:b.language};
  const bad=assessmentError(b.kind,b.grade);if(bad)throw new AIError(bad,400);
- if(isLesson(b.kind)){const a=await structured(env,lessonPrompt(b),r=>normalizeLesson(r,b.minutes,b.language),deadline);return{content:renderLesson(a.data,opts),provider:a.provider,model:a.model}}
+ if(isLesson(b.kind)){const a=await structured(env,lessonPrompt(b),normalizeLesson,deadline);return{content:renderLesson(a.data,opts),provider:a.provider,model:a.model}}
  if(isAssessment(b.kind)){const p=maxPoints(b.kind,b.points),a=await structured(env,assessmentPrompt(b,p),r=>normalizeAssessment(r,p),deadline);return{content:renderAssessment(a.data,{...opts,points:p}),provider:a.provider,model:a.model}}
  if(b.kind===GAME_KIND){const n=Math.max(6,Math.min(20,Number(b.count)||10)),a=await structured(env,gamePrompt(b,n),normalizeGame,deadline);return{game:a.data,provider:a.provider,model:a.model}}
  if(b.kind==='Квест'){const n=Math.max(0,Math.min(40,Number(b.count)||0)),a=await structured(env,questPrompt(b,n),r=>normalizeQuest(r,n),deadline,{quick:true});return{quest:a.data,provider:a.provider,model:a.model}}
